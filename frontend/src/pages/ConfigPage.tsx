@@ -14,7 +14,9 @@ import {
   EmptyState,
   ErrorState,
   SectionHeader,
+  IconButton,
 } from '@/components/common'
+import { ChevronRight, Lock, Scissors, Trash2 } from 'lucide-react'
 import { validateRetentionDays, formatTimestamp } from '@/utils'
 import type { RetentionPolicy, ServerConfig } from '@/types'
 
@@ -42,6 +44,8 @@ export function ConfigPage() {
     }
   }
 
+  const [deleteKey, setDeleteKey] = useState<string | null>(null)
+
   const handleDeleteConfig = async (key: string) => {
     try {
       await configApi.delete(key)
@@ -53,8 +57,19 @@ export function ConfigPage() {
   }
 
   return (
-    <div>
-      <PageHeader title="Configuration" subtitle="Server settings and retention policies" />
+    <div className="page-stack">
+      <PageHeader title="Configuration" subtitle="Server settings and telemetry retention" />
+
+      {deleteKey && (
+        <ConfirmDialog
+          title="Delete config key"
+          message={`Delete "${deleteKey}"? Services that read this key will fall back to their defaults.`}
+          confirmLabel="Delete"
+          danger
+          onConfirm={() => { handleDeleteConfig(deleteKey); setDeleteKey(null) }}
+          onCancel={() => setDeleteKey(null)}
+        />
+      )}
 
       {showPruneConfirm && (
         <ConfirmDialog
@@ -71,10 +86,11 @@ export function ConfigPage() {
         {/* Retention policy */}
         <Card>
           <SectionHeader
-            title="Retention Policy"
+            title="Retention policy"
+            description="How long each resolution of telemetry is kept"
             action={
               <Button size="sm" variant="danger" onClick={() => setShowPruneConfirm(true)} loading={pruning}>
-                Prune Now
+                <Scissors /> Prune now
               </Button>
             }
           />
@@ -89,7 +105,7 @@ export function ConfigPage() {
 
         {/* Config keys */}
         <Card>
-          <SectionHeader title="Server Config Keys" />
+          <SectionHeader title="Server config keys" description="Click a key to inspect its value" />
           {configsLoading ? (
             <LoadingState />
           ) : configsError ? (
@@ -97,9 +113,9 @@ export function ConfigPage() {
           ) : !configs?.length ? (
             <EmptyState message="No configuration keys" />
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2">
               {configs.map((c) => (
-                <ConfigKeyRow key={c.key} config={c} onDelete={handleDeleteConfig} />
+                <ConfigKeyRow key={c.key} config={c} onDelete={setDeleteKey} />
               ))}
             </div>
           )}
@@ -181,7 +197,7 @@ function RetentionForm({ retention }: { retention: RetentionPolicy }) {
         min="1"
       />
       <Button type="submit" variant="primary" size="sm" loading={saving}>
-        Save Retention
+        Save retention
       </Button>
     </form>
   )
@@ -191,37 +207,42 @@ function ConfigKeyRow({ config, onDelete }: { config: ServerConfig; onDelete: (k
   const [expanded, setExpanded] = useState(false)
 
   return (
-    <div className="border border-[--color-border] rounded">
-      <div className="flex items-stretch">
+    <div className="overflow-hidden rounded-lg border border-(--color-border)">
+      <div className="flex items-center gap-2 pr-1.5">
         <button
-          className="flex-1 text-left px-3 py-2 flex items-center justify-between gap-2 hover:bg-[--color-surface-2] transition-colors"
+          className="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left transition-colors hover:bg-(--color-surface-2)/60"
           onClick={() => setExpanded((v) => !v)}
+          aria-expanded={expanded}
         >
-          <div className="min-w-0">
-            <span className="text-xs font-mono text-[--color-text] font-medium">{config.key}</span>
-            {config.encrypted && (
-              <span className="ml-2 text-xs font-mono text-[--color-text-dim]">encrypted</span>
-            )}
-          </div>
-          <span className="text-xs font-mono text-[--color-text-dim] shrink-0">{config.updated_by}</span>
+          <ChevronRight className={`size-4 shrink-0 text-(--color-text-dim) transition-transform ${expanded ? 'rotate-90' : ''}`} />
+          <span className="truncate font-mono text-[13px] text-(--color-text)">{config.key}</span>
+          {config.encrypted && (
+            <span className="inline-flex items-center gap-1 rounded bg-(--color-surface-2) px-1.5 py-0.5 text-[11px] text-(--color-text-muted)">
+              <Lock className="size-3" /> Encrypted
+            </span>
+          )}
+          <span className="ml-auto shrink-0 text-xs text-(--color-text-dim)">by {config.updated_by}</span>
         </button>
-        <span
-          onClick={(e) => { e.stopPropagation(); onDelete(config.key) }}
-          className="flex items-center px-2.5 text-xs font-mono text-red-500 hover:text-red-400 hover:bg-red-950/30 transition-colors border-l border-[--color-border] cursor-pointer"
+        <IconButton
+          size="sm"
+          aria-label={`Delete ${config.key}`}
+          title="Delete key"
+          onClick={() => onDelete(config.key)}
+          className="hover:!bg-(--color-red-dim) hover:!text-(--color-red)"
         >
-          delete
-        </span>
+          <Trash2 />
+        </IconButton>
       </div>
       {expanded && (
-        <div className="px-3 py-2 border-t border-[--color-border] bg-[--color-surface-2]">
-          <pre className="text-xs font-mono text-[--color-text-muted] whitespace-pre-wrap break-all">
+        <div className="border-t border-(--color-border) bg-(--color-surface-2)/60 px-3 py-2.5">
+          <pre className="whitespace-pre-wrap break-all font-mono text-xs text-(--color-text)">
             {JSON.stringify(config.value, null, 2)}
           </pre>
-          <p className="text-xs font-mono text-[--color-text-dim] mt-2">
+          <p className="mt-2 text-xs text-(--color-text-muted)">
             Updated {formatTimestamp(config.updated_at)}
           </p>
           {config.description && (
-            <p className="text-xs font-mono text-[--color-text-muted] mt-1">{config.description}</p>
+            <p className="mt-1 text-xs text-(--color-text-muted)">{config.description}</p>
           )}
         </div>
       )}

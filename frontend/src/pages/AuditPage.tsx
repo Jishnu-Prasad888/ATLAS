@@ -1,11 +1,22 @@
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
+import { createPortal } from 'react-dom'
+import { clsx } from 'clsx'
+import { Download, RefreshCw, Search, X, XCircle, ShieldCheck, CheckCircle2 } from 'lucide-react'
 import { useAudit, usePersistedState } from '@/hooks'
 import { buildAuditExportUrl } from '@/api/telemetry'
 import { useAuthStore } from '@/store/authStore'
 import { useUiStore } from '@/store/uiStore'
 import { PageHeader } from '@/components/layout/AppLayout'
-import { LoadingState, EmptyState, ErrorState } from '@/components/common'
-import { downloadFile, formatTimestamp } from '@/utils'
+import {
+  LoadingState,
+  EmptyState,
+  ErrorState,
+  Button,
+  IconButton,
+  CopyButton,
+} from '@/components/common'
+import { selectChevron } from '@/components/common/styles'
+import { downloadFile, formatTimestamp, timeAgo } from '@/utils'
 import type { AuditLog } from '@/types'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -21,182 +32,33 @@ const ACTIONS = [
   'AGENT_KILL_PROCESS', 'AGENT_KILL_PROCESS_RESULT',
 ]
 
-// Color-coded action categories — the signature element of this page
-const ACTION_META: Record<string, { color: string; bg: string; group: string }> = {
-  LOGIN:              { color: '#60a5fa', bg: 'rgba(96,165,250,0.1)',  group: 'auth'    },
-  LOGOUT:             { color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', group: 'auth'    },
-  PASSWORD_CHANGE:    { color: '#60a5fa', bg: 'rgba(96,165,250,0.1)',  group: 'auth'    },
-  PASSWORD_RECOVERY:  { color: '#60a5fa', bg: 'rgba(96,165,250,0.1)',  group: 'auth'    },
-  USER_CREATE:        { color: '#34d399', bg: 'rgba(52,211,153,0.1)',  group: 'user'    },
-  USER_UPDATE:        { color: '#34d399', bg: 'rgba(52,211,153,0.1)',  group: 'user'    },
-  USER_DELETE:        { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  USER_ROLE_ASSIGN:   { color: '#a78bfa', bg: 'rgba(167,139,250,0.1)', group: 'user'    },
-  AGENT_REGISTER:     { color: '#34d399', bg: 'rgba(52,211,153,0.1)',  group: 'agent'   },
-  AGENT_REMOVE:       { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  AGENT_RENAME:       { color: '#94a3b8', bg: 'rgba(148,163,184,0.1)', group: 'agent'   },
-  AGENT_REGEN_ID:     { color: '#fbbf24', bg: 'rgba(251,191,36,0.1)',  group: 'agent'   },
-  AGENT_ENABLE:       { color: '#34d399', bg: 'rgba(52,211,153,0.1)',  group: 'agent'   },
-  AGENT_DISABLE:      { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  AGENT_KILL_PROCESS: { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  AGENT_KILL_PROCESS_RESULT: { color: '#fbbf24', bg: 'rgba(251,191,36,0.1)', group: 'agent' },
-  LOG_CLEAR:          { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  CONFIG_SET:         { color: '#F0A500', bg: 'rgba(240,165,0,0.1)',   group: 'config'  },
-  CONFIG_UPDATE:      { color: '#F0A500', bg: 'rgba(240,165,0,0.1)',   group: 'config'  },
-  CONFIG_DELETE:      { color: '#f87171', bg: 'rgba(248,113,113,0.1)', group: 'destroy' },
-  RETENTION_UPDATE:   { color: '#F0A500', bg: 'rgba(240,165,0,0.1)',   group: 'config'  },
+type ActionTone = 'blue' | 'green' | 'red' | 'yellow' | 'purple' | 'muted'
+
+const ACTION_TONE: Record<string, ActionTone> = {
+  LOGIN: 'blue', LOGOUT: 'muted', PASSWORD_CHANGE: 'blue', PASSWORD_RECOVERY: 'blue',
+  USER_CREATE: 'green', USER_UPDATE: 'green', USER_DELETE: 'red', USER_ROLE_ASSIGN: 'purple',
+  AGENT_REGISTER: 'green', AGENT_REMOVE: 'red', AGENT_RENAME: 'muted', AGENT_REGEN_ID: 'yellow',
+  AGENT_ENABLE: 'green', AGENT_DISABLE: 'red', AGENT_KILL_PROCESS: 'red', AGENT_KILL_PROCESS_RESULT: 'yellow',
+  LOG_CLEAR: 'red', CONFIG_SET: 'yellow', CONFIG_UPDATE: 'yellow', CONFIG_DELETE: 'red', RETENTION_UPDATE: 'yellow',
 }
 
-const ROW_HEIGHT = 36 // px, fixed for virtual scroll
+const TONE_CLS: Record<ActionTone, string> = {
+  blue: 'bg-(--color-blue-dim) text-(--color-blue)',
+  green: 'bg-(--color-green-dim) text-(--color-green)',
+  red: 'bg-(--color-red-dim) text-(--color-red)',
+  yellow: 'bg-(--color-yellow-dim) text-(--color-yellow)',
+  purple: 'bg-(--color-purple)/12 text-(--color-purple)',
+  muted: 'bg-(--color-surface-2) text-(--color-text-muted)',
+}
+
+function prettyAction(a: string) {
+  const s = a.toLowerCase().replace(/_/g, ' ')
+  return s.charAt(0).toUpperCase() + s.slice(1)
+}
+
+const ROW_HEIGHT = 44 // px, fixed for virtual scroll
 const OVERSCAN   = 8  // extra rows above/below viewport
-
-// ─── Styles ───────────────────────────────────────────────────────────────────
-
-const CSS = `
-  @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&display=swap');
-
-  .atlas-audit * { font-family: 'JetBrains Mono', monospace; }
-
-  .atlas-audit .filter-input {
-    background: var(--color-surface-2);
-    border: 1px solid var(--color-border);
-    border-radius: 4px;
-    color: var(--color-text);
-    font-size: 11px;
-    padding: 5px 10px;
-    outline: none;
-    transition: border-color 0.15s;
-    font-family: 'JetBrains Mono', monospace;
-  }
-  .atlas-audit .filter-input:focus {
-    border-color: rgba(240,165,0,0.5);
-  }
-  .atlas-audit .filter-input::placeholder {
-    color: var(--color-text-dim);
-  }
-  .atlas-audit .filter-input option {
-    background: var(--color-surface);
-    color: var(--color-text);
-  }
-
-  .atlas-audit .row-base {
-    display: grid;
-    grid-template-columns: 140px 96px 1fr 80px 100px 110px 44px;
-    align-items: center;
-    height: ${ROW_HEIGHT}px;
-    cursor: pointer;
-    border-bottom: 1px solid color-mix(in srgb, var(--color-border) 60%, transparent);
-    transition: background 0.1s;
-  }
-  .atlas-audit .row-base:hover {
-    background: color-mix(in srgb, var(--color-text) 3%, transparent);
-  }
-  .atlas-audit .row-base.row-active {
-    background: color-mix(in srgb, #F0A500 6%, transparent);
-    border-bottom-color: color-mix(in srgb, #F0A500 20%, transparent);
-  }
-  .atlas-audit .row-base.row-fail {
-    border-left: 2px solid color-mix(in srgb, #f87171 60%, transparent);
-  }
-
-  .atlas-audit .cell {
-    padding: 0 10px;
-    font-size: 11px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .atlas-audit .detail-panel {
-    background: var(--color-surface-2);
-    border-bottom: 1px solid var(--color-border);
-    padding: 12px 14px;
-    animation: audit-slide-in 0.12s ease;
-  }
-  @keyframes audit-slide-in {
-    from { opacity: 0; transform: translateY(-4px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
-
-  .atlas-audit .action-chip {
-    display: inline-block;
-    font-size: 9.5px;
-    font-weight: 500;
-    letter-spacing: 0.06em;
-    padding: 2px 6px;
-    border-radius: 3px;
-    white-space: nowrap;
-  }
-
-  .atlas-audit .thead-row {
-    display: grid;
-    grid-template-columns: 140px 96px 1fr 80px 100px 110px 44px;
-    height: 28px;
-    align-items: center;
-    border-bottom: 1px solid var(--color-border);
-    position: sticky;
-    top: 0;
-    z-index: 2;
-    background: var(--color-surface);
-  }
-  .atlas-audit .thead-cell {
-    padding: 0 10px;
-    font-size: 9px;
-    font-weight: 500;
-    letter-spacing: 0.2em;
-    text-transform: uppercase;
-    color: var(--color-text-dim);
-  }
-
-  .atlas-audit .stat-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 5px;
-    padding: 3px 8px;
-    border-radius: 4px;
-    font-size: 10px;
-    background: var(--color-surface-2);
-    border: 1px solid var(--color-border);
-  }
-
-  .atlas-audit .btn {
-    padding: 5px 12px;
-    border-radius: 4px;
-    font-size: 11px;
-    font-family: 'JetBrains Mono', monospace;
-    cursor: pointer;
-    transition: all 0.15s;
-    outline: none;
-  }
-  .atlas-audit .btn-ghost {
-    background: transparent;
-    border: 1px solid var(--color-border);
-    color: var(--color-text-dim);
-  }
-  .atlas-audit .btn-ghost:hover {
-    border-color: var(--color-border-strong);
-    color: var(--color-text-muted);
-  }
-  .atlas-audit .btn-amber {
-    background: color-mix(in srgb, #F0A500 12%, transparent);
-    border: 1px solid color-mix(in srgb, #F0A500 30%, transparent);
-    color: #F0A500;
-  }
-  .atlas-audit .btn-amber:hover {
-    background: color-mix(in srgb, #F0A500 20%, transparent);
-  }
-
-  .atlas-audit .clear-btn {
-    font-size: 10px;
-    font-family: 'JetBrains Mono', monospace;
-    color: var(--color-text-dim);
-    cursor: pointer;
-    background: none;
-    border: none;
-    padding: 0 4px;
-    transition: color 0.12s;
-  }
-  .atlas-audit .clear-btn:hover { color: var(--color-text-muted); }
-  `
+const GRID_COLS  = 'grid-cols-[170px_120px_minmax(160px,1fr)_100px_130px_120px_80px]'
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
@@ -294,7 +156,7 @@ export function AuditPage() {
   const [userFilter, setUserFilter]         = usePersistedState('audit_user', '')
   const [actionFilter, setActionFilter]     = usePersistedState('audit_action', '')
   const [resourceFilter, setResourceFilter] = usePersistedState('audit_resource', '')
-  const [expandedId, setExpandedId]         = useState<number | null>(null)
+  const [selectedId, setSelectedId]         = useState<number | null>(null)
   const [failOnly, setFailOnly]             = useState(false)
 
   const { data: logs, isLoading, error, refetch } = useAudit({
@@ -310,6 +172,7 @@ export function AuditPage() {
   }, [logs, failOnly])
 
   const failCount = useMemo(() => logs?.filter((l) => !l.success).length ?? 0, [logs])
+  const selected = useMemo(() => filtered.find((l) => l.id === selectedId) ?? null, [filtered, selectedId])
 
   const handleExport = async () => {
     if (!accessToken) return
@@ -332,138 +195,95 @@ export function AuditPage() {
   }
 
   const hasFilters = userFilter || actionFilter || resourceFilter || failOnly
+  const control = 'h-8 rounded-md border border-(--color-border) bg-(--color-surface) text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none'
 
   return (
-    <div className="atlas-audit flex flex-col h-full" style={{ color: 'var(--color-text)' }}>
-      <style>{CSS}</style>
-
+    <>
       <PageHeader
-        title="Audit Trail"
-        subtitle="Immutable record of all system actions"
+        title="Audit log"
+        subtitle="Append-only record of every action taken in ATLAS"
         actions={
-          <button className="btn btn-amber" onClick={handleExport}>
-            ↓ Export
-          </button>
+          <>
+            <Button size="sm" variant="secondary" onClick={() => refetch()}>
+              <RefreshCw /> Refresh
+            </Button>
+            <Button size="sm" variant="secondary" onClick={handleExport}>
+              <Download /> Export
+            </Button>
+          </>
         }
       />
 
-      {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      <div
-        className="flex flex-wrap items-center gap-2 mb-4"
-        style={{ padding: '0 0 0 0' }}
-      >
-        {/* User filter */}
-        <input
-          className="filter-input w-36"
-          placeholder="user..."
-          value={userFilter}
-          onChange={(e) => setUserFilter(e.target.value)}
-          spellCheck={false}
-        />
-
-        {/* Action filter */}
-        <select
-          className="filter-input w-44"
-          value={actionFilter}
-          onChange={(e) => setActionFilter(e.target.value)}
-        >
-          <option value="">all actions</option>
-          {ACTIONS.map((a) => (
-            <option key={a} value={a}>{a.toLowerCase()}</option>
-          ))}
-        </select>
-
-        {/* Resource filter */}
-        <select
-          className="filter-input w-32"
-          value={resourceFilter}
-          onChange={(e) => setResourceFilter(e.target.value)}
-        >
-          <option value="">all resources</option>
-          {RESOURCES.map((r) => (
-            <option key={r} value={r}>{r}</option>
-          ))}
-        </select>
-
-        {/* Failures toggle */}
-        <button
-          className="btn btn-ghost"
-          onClick={() => setFailOnly((v) => !v)}
-          style={failOnly ? {
-            borderColor: 'rgba(248,113,113,0.5)',
-            color: '#f87171',
-            background: 'rgba(248,113,113,0.08)',
-          } : {}}
-        >
-          {failOnly ? '● failures' : '○ failures'}
-          {failCount > 0 && (
-            <span style={{ marginLeft: 5, color: '#f87171', opacity: failOnly ? 1 : 0.6 }}>
-              {failCount}
-            </span>
-          )}
-        </button>
-
-        {/* Refresh */}
-        <button className="btn btn-ghost" onClick={() => refetch()}>
-          ↺ refresh
-        </button>
-
-        {/* Clear */}
-        {hasFilters && (
-          <button className="clear-btn" onClick={clearFilters}>
-            clear ×
+      <section className="flex min-h-[420px] flex-col overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card)" style={{ height: 'calc(100vh - 200px)' }}>
+        {/* Toolbar */}
+        <div className="flex flex-wrap items-center gap-2 border-b border-(--color-border) px-4 py-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-(--color-text-dim)" />
+            <input
+              className={clsx(control, 'w-40 pl-8 pr-2 placeholder:text-(--color-text-dim)')}
+              placeholder="User"
+              value={userFilter}
+              onChange={(e) => setUserFilter(e.target.value)}
+              spellCheck={false}
+              aria-label="Filter by user"
+            />
+          </div>
+          <select className={clsx(control, selectChevron, 'w-48 cursor-pointer pl-2.5')} value={actionFilter} onChange={(e) => setActionFilter(e.target.value)} aria-label="Filter by action">
+            <option value="">All actions</option>
+            {ACTIONS.map((a) => <option key={a} value={a}>{prettyAction(a)}</option>)}
+          </select>
+          <select className={clsx(control, selectChevron, 'w-40 cursor-pointer pl-2.5')} value={resourceFilter} onChange={(e) => setResourceFilter(e.target.value)} aria-label="Filter by resource">
+            <option value="">All resources</option>
+            {RESOURCES.map((r) => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+          </select>
+          <button
+            type="button"
+            aria-pressed={failOnly}
+            onClick={() => setFailOnly((v) => !v)}
+            className={clsx(
+              'inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[13px] font-medium transition-colors',
+              failOnly
+                ? 'border-(--color-red)/40 bg-(--color-red-dim) text-(--color-red)'
+                : 'border-(--color-border) text-(--color-text-muted) hover:text-(--color-text)',
+            )}
+          >
+            <XCircle className="size-3.5" />
+            Failures only
+            {failCount > 0 && <span className="rounded bg-(--color-red-dim) px-1 text-[11px] text-(--color-red)">{failCount}</span>}
           </button>
-        )}
-
-        {/* Spacer + count */}
-        <div className="flex-1" />
-        <span className="stat-badge" style={{ color: 'var(--color-text-dim)' }}>
-          <span style={{ color: 'var(--color-text-muted)', fontWeight: 500 }}>
-            {filtered.length.toLocaleString()}
+          {hasFilters && (
+            <button type="button" className="text-[13px] text-(--color-text-muted) hover:text-(--color-text) hover:underline" onClick={clearFilters}>
+              Clear filters
+            </button>
+          )}
+          <span className="ml-auto text-xs text-(--color-text-muted)">
+            <span className="font-medium text-(--color-text)">{filtered.length.toLocaleString()}</span>
+            {hasFilters ? ` of ${(logs?.length ?? 0).toLocaleString()} entries` : ' entries'}
           </span>
-          {hasFilters ? ` / ${(logs?.length ?? 0).toLocaleString()} entries` : ' entries'}
-        </span>
-      </div>
-
-      {/* ── Log table ───────────────────────────────────────────────────── */}
-      <div
-        className="flex-1 flex flex-col rounded overflow-hidden"
-        style={{
-          background: 'var(--color-surface)',
-          border: '1px solid var(--color-border)',
-          minHeight: 0,
-        }}
-      >
-        {/* Header */}
-        <div className="thead-row">
-          {['Time', 'User', 'Action', 'Resource', 'Target', 'IP', 'Result'].map((h) => (
-            <div key={h} className="thead-cell">{h}</div>
-          ))}
         </div>
 
-        {/* Body */}
-        {isLoading ? (
-          <div className="flex-1 flex items-center justify-center">
-            <LoadingState />
+        {/* Table */}
+        <div className="flex min-h-0 flex-1 flex-col overflow-x-auto">
+          <div className={clsx('grid min-w-[880px] shrink-0 border-b border-(--color-border) bg-(--color-surface-2) text-xs font-medium text-(--color-text-muted)', GRID_COLS)}>
+            {['Time', 'User', 'Action', 'Resource', 'Target', 'IP address', 'Result'].map((h) => (
+              <div key={h} className="px-3 py-2">{h}</div>
+            ))}
           </div>
-        ) : error ? (
-          <div className="flex-1 flex items-center justify-center">
-            <ErrorState error="Could not load audit log" onRetry={refetch} />
-          </div>
-        ) : !filtered.length ? (
-          <div className="flex-1 flex items-center justify-center">
-            <EmptyState message={hasFilters ? 'No entries match these filters' : 'No audit entries yet'} />
-          </div>
-        ) : (
-          <VirtualList
-            logs={filtered}
-            expandedId={expandedId}
-            onToggle={(id) => setExpandedId((cur) => (cur === id ? null : id))}
-          />
-        )}
-      </div>
 
-    </div>
+          {isLoading ? (
+            <LoadingState />
+          ) : error ? (
+            <div className="p-4"><ErrorState error="Could not load audit log" onRetry={refetch} /></div>
+          ) : !filtered.length ? (
+            <EmptyState icon={<ShieldCheck />} message={hasFilters ? 'No entries match these filters' : 'No audit entries yet'} />
+          ) : (
+            <VirtualList logs={filtered} selectedId={selectedId} onSelect={setSelectedId} />
+          )}
+        </div>
+      </section>
+
+      {selected && <DetailDrawer log={selected} onClose={() => setSelectedId(null)} />}
+    </>
   )
 }
 
@@ -471,52 +291,27 @@ export function AuditPage() {
 
 function VirtualList({
   logs,
-  expandedId,
-  onToggle,
+  selectedId,
+  onSelect,
 }: {
   logs: AuditLog[]
-  expandedId: number | null
-  onToggle: (id: number) => void
+  selectedId: number | null
+  onSelect: (id: number) => void
 }) {
   const { containerRef, onScroll, startIdx, endIdx, totalH } = useVirtualRows(logs.length, ROW_HEIGHT)
 
-  // When a row is expanded, we render it outside virtual space so it can be any height.
-  // We keep track of its position to account for offset correctly.
-  const expandedIdx = expandedId ? logs.findIndex((l) => l.id === expandedId) : -1
-
   return (
-    <div
-      ref={containerRef}
-      onScroll={onScroll}
-      className="flex-1 overflow-y-auto overflow-x-auto"
-      style={{ position: 'relative' }}
-    >
-      {/* Total height spacer for virtual scroll */}
+    <div ref={containerRef} onScroll={onScroll} className="relative min-h-0 min-w-[880px] flex-1 overflow-y-auto">
       <div style={{ height: totalH, position: 'relative' }}>
-
-        {/* Expanded detail panel — absolutely positioned */}
-        {expandedIdx >= 0 && expandedId && (
-          <ExpandedDetail
-            log={logs[expandedIdx]}
-            top={(expandedIdx + 1) * ROW_HEIGHT}
+        {logs.slice(startIdx, endIdx + 1).map((log, i) => (
+          <AuditRow
+            key={log.id}
+            log={log}
+            top={(startIdx + i) * ROW_HEIGHT}
+            active={log.id === selectedId}
+            onClick={() => onSelect(log.id)}
           />
-        )}
-
-        {/* Visible rows */}
-        {logs.slice(startIdx, endIdx + 1).map((log, i) => {
-          const idx = startIdx + i
-          const isExpanded = log.id === expandedId
-          return (
-            <AuditRow
-              key={log.id}
-              log={log}
-              top={idx * ROW_HEIGHT}
-              isExpanded={isExpanded}
-              onToggle={() => onToggle(log.id)}
-            />
-          )
-        })}
-
+        ))}
       </div>
     </div>
   )
@@ -524,218 +319,156 @@ function VirtualList({
 
 // ─── Row ──────────────────────────────────────────────────────────────────────
 
+function ActionChip({ action }: { action: string }) {
+  return (
+    <span className={clsx('inline-flex max-w-full truncate rounded-md px-1.5 py-0.5 text-xs font-medium', TONE_CLS[ACTION_TONE[action] ?? 'muted'])}>
+      {prettyAction(action)}
+    </span>
+  )
+}
+
+function ResultBadge({ ok, title }: { ok: boolean; title?: string }) {
+  return (
+    <span title={title} className={clsx('inline-flex items-center gap-1 text-xs font-medium', ok ? 'text-(--color-green)' : 'text-(--color-red)')}>
+      {ok ? <CheckCircle2 className="size-3.5" /> : <XCircle className="size-3.5" />}
+      {ok ? 'Success' : 'Failed'}
+    </span>
+  )
+}
+
 function AuditRow({
   log,
   top,
-  isExpanded,
-  onToggle,
+  active,
+  onClick,
 }: {
   log: AuditLog
   top: number
-  isExpanded: boolean
-  onToggle: () => void
+  active: boolean
+  onClick: () => void
 }) {
-  const meta = ACTION_META[log.action]
   const actor = resolveActor(log)
   const resourceId = resolveResourceId(log)
   const ip = resolveIp(log)
   const rawUser = (log.user ?? '').trim()
-  const rowStatus = resolveStatus(log)
-  const rowError = resolveError(log)
 
   return (
-    <div
-      className={`row-base ${isExpanded ? 'row-active' : ''} ${!log.success ? 'row-fail' : ''}`}
-      style={{ position: 'absolute', top, left: 0, right: 0 }}
-      onClick={onToggle}
+    <button
+      type="button"
+      onClick={onClick}
+      className={clsx(
+        'absolute inset-x-0 grid items-center border-b border-(--color-border) text-left text-[13px] transition-colors',
+        GRID_COLS,
+        active ? 'bg-(--color-accent-dim)' : 'hover:bg-(--color-surface-2)/60',
+        !log.success && 'shadow-[inset_2px_0_0_var(--color-red)]',
+      )}
+      style={{ top, height: ROW_HEIGHT }}
     >
-      {/* Time */}
-      <div className="cell" style={{ color: 'var(--color-text-dim)', fontSize: 10 }}>
+      <div className="truncate px-3 text-xs text-(--color-text-muted)" title={formatTimestamp(log.timestamp)}>
         {formatTimestamp(log.timestamp)}
       </div>
-
-      {/* User */}
-      <div
-        className="cell"
-        style={{ color: 'var(--color-text)', fontWeight: 600 }}
-        title={rawUser && rawUser !== actor ? `raw: ${rawUser}` : undefined}
-      >
+      <div className="truncate px-3 font-medium text-(--color-text)" title={rawUser && rawUser !== actor ? `raw: ${rawUser}` : undefined}>
         {actor}
       </div>
-
-      {/* Action chip */}
-      <div className="cell">
-        <span
-          className="action-chip"
-          style={{
-            color: meta?.color ?? 'var(--color-text-dim)',
-            background: meta?.bg ?? 'color-mix(in srgb, var(--color-text) 6%, transparent)',
-          }}
-        >
-          {log.action.toLowerCase()}
-        </span>
-      </div>
-
-      {/* Resource */}
-      <div className="cell" style={{ color: 'var(--color-text-muted)' }}>
-        {log.resource}
-      </div>
-
-      {/* Target ID */}
-      <div
-        className="cell"
-        style={{ color: 'var(--color-text-dim)', fontFamily: 'monospace', fontSize: 10 }}
-        title={resourceId || undefined}
-      >
+      <div className="min-w-0 px-3"><ActionChip action={log.action} /></div>
+      <div className="truncate px-3 capitalize text-(--color-text-muted)">{log.resource}</div>
+      <div className="truncate px-3 font-mono text-xs text-(--color-text-dim)" title={resourceId || undefined}>
         {resourceId ? shorten(resourceId) : '—'}
       </div>
-
-      {/* IP */}
-      <div className="cell" style={{ color: 'var(--color-text-dim)', fontSize: 10 }}>
-        {ip}
-      </div>
-
-      {/* Result */}
-      <div className="cell">
-        <span
-          style={{
-            fontSize: 9,
-            fontWeight: 600,
-            letterSpacing: '0.08em',
-            color: log.success ? '#34d399' : '#f87171',
-          }}
-          title={rowError ?? rowStatus}
-        >
-          {log.success ? 'OK' : 'FAIL'}
-        </span>
-      </div>
-    </div>
+      <div className="truncate px-3 font-mono text-xs text-(--color-text-muted)">{ip}</div>
+      <div className="px-3"><ResultBadge ok={log.success} title={resolveError(log) ?? resolveStatus(log)} /></div>
+    </button>
   )
 }
 
-// ─── Expanded detail ──────────────────────────────────────────────────────────
+// ─── Detail drawer ────────────────────────────────────────────────────────────
 
-function ExpandedDetail({ log, top }: { log: AuditLog; top: number }) {
-  const meta    = ACTION_META[log.action]
+function DetailDrawer({ log, onClose }: { log: AuditLog; onClose: () => void }) {
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+
   const details = log.details ?? {}
   const hasDetails = Object.keys(details).length > 0
   const actor = resolveActor(log)
   const auditHash = resolveAuditHash(log) || `audit-${log.id}`
-  const resourceId = resolveResourceId(log) || '—'
-  const requestId = resolveRequestId(log) ?? '—'
   const status = resolveStatus(log)
-  const statusColor = /fail|error/i.test(status) ? '#f87171' : /success|ok|complete|completed/i.test(status) ? '#34d399' : undefined
-  const pid = resolvePid(log) ?? '—'
-  const agentId = pickDetailValue(details, ['agent', 'agent_id', 'agent_name']) ?? '—'
   const rawUser = (log.user ?? '').trim()
-  const clientIp = resolveIp(log)
   const errorMessage = resolveError(log)
 
-  return (
-    <div
-      className="detail-panel"
-      style={{ position: 'absolute', top, left: 0, right: 0, zIndex: 1 }}
-    >
-      <div className="flex flex-wrap gap-x-6 gap-y-2 mb-3">
-        <DetailField label="actor"     value={actor} />
-        {rawUser && rawUser !== actor && <DetailField label="user (raw)" value={rawUser} />}
-        <DetailField label="audit hash" value={auditHash} title={auditHash} />
-        <DetailField label="request id" value={requestId} />
-        <DetailField label="resource"  value={log.resource} />
-        <DetailField label="resource id" value={resourceId} />
-        <DetailField label="action"    value={log.action} color={meta?.color} />
-        <DetailField label="status"    value={status} color={statusColor} />
-        <DetailField label="pid"       value={pid} />
-        <DetailField label="agent"     value={agentId} />
-        <DetailField label="ip"        value={clientIp} />
-        <DetailField label="timestamp" value={formatTimestamp(log.timestamp)} />
-        <DetailField
-          label="result"
-          value={log.success ? 'success' : 'failure'}
-          color={log.success ? '#34d399' : '#f87171'}
-        />
-      </div>
-      {errorMessage && (
-        <div
-          style={{
-            border: '1px solid color-mix(in srgb, #f87171 40%, transparent)',
-            background: 'color-mix(in srgb, #f87171 8%, transparent)',
-            color: 'var(--color-text)',
-            padding: '8px 10px',
-            borderRadius: 4,
-            fontSize: 11,
-            marginBottom: 8,
-            fontFamily: "'JetBrains Mono', monospace",
-          }}
-        >
-          <span style={{ fontWeight: 600, marginRight: 6, color: '#f87171' }}>error</span>
-          {errorMessage}
-        </div>
-      )}
-      {hasDetails ? (
-        <>
-          <div
-            className="text-[9px] font-medium tracking-[0.2em] uppercase mb-1.5"
-            style={{ color: 'var(--color-text-dim)' }}
-          >
-            Details
-          </div>
-          <pre
-            style={{
-              fontSize: 10.5,
-              color: 'var(--color-text-muted)',
-              lineHeight: '1.65',
-              whiteSpace: 'pre-wrap',
-              wordBreak: 'break-all',
-              margin: 0,
-              fontFamily: "'JetBrains Mono', monospace",
-            }}
-          >
-            {JSON.stringify(details, null, 2)}
-          </pre>
-        </>
-      ) : (
-        <div
-          style={{
-            fontSize: 10.5,
-            color: 'var(--color-text-dim)',
-            fontFamily: "'JetBrains Mono', monospace",
-          }}
-        >
-          No additional details were provided for this entry.
-        </div>
-      )}
-    </div>
-  )
-}
+  const fields: [string, string, boolean?][] = [
+    ['Actor', actor],
+    ...(rawUser && rawUser !== actor ? [['User (raw)', rawUser] as [string, string]] : []),
+    ['Resource', log.resource],
+    ['Resource ID', resolveResourceId(log) || '—', true],
+    ['Status', status],
+    ['Request ID', resolveRequestId(log) ?? '—', true],
+    ['Process ID', resolvePid(log) ?? '—', true],
+    ['Agent', pickDetailValue(details, ['agent', 'agent_id', 'agent_name']) ?? '—', true],
+    ['IP address', resolveIp(log), true],
+    ['Timestamp', formatTimestamp(log.timestamp)],
+  ]
 
-function DetailField({
-  label,
-  value,
-  color,
-  title,
-}: {
-  label: string
-  value: string
-  color?: string
-  title?: string
-}) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span style={{ fontSize: 9, color: 'var(--color-text-dim)', letterSpacing: '0.2em', textTransform: 'uppercase' }}>
-        {label}
-      </span>
-      <span
-        title={title ?? (value.length > 24 ? value : undefined)}
-        style={{
-          fontSize: 11,
-          color: color ?? 'var(--color-text-muted)',
-          fontFamily: "'JetBrains Mono', monospace",
-          wordBreak: 'break-all',
-        }}
+  return createPortal(
+    <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={onClose}>
+      <aside
+        role="dialog"
+        aria-modal="true"
+        aria-label="Audit entry details"
+        className="atlas-fade-up flex h-full w-full max-w-md flex-col bg-(--color-surface) shadow-(--shadow-pop)"
+        onClick={(e) => e.stopPropagation()}
       >
-        {value}
-      </span>
-    </div>
+        <div className="flex items-start justify-between gap-3 border-b border-(--color-border) px-5 py-4">
+          <div className="min-w-0 space-y-2">
+            <ActionChip action={log.action} />
+            <div className="text-[13px] text-(--color-text-muted)">
+              {timeAgo(log.timestamp)} by <span className="font-medium text-(--color-text)">{actor}</span>
+            </div>
+          </div>
+          <IconButton size="sm" aria-label="Close" onClick={onClose}><X /></IconButton>
+        </div>
+
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <ResultBadge ok={log.success} />
+
+          {errorMessage && (
+            <div className="rounded-lg border border-(--color-red)/30 bg-(--color-red-dim) px-3 py-2.5 text-[13px] text-(--color-text)">
+              <span className="font-semibold text-(--color-red)">Error: </span>{errorMessage}
+            </div>
+          )}
+
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
+            {fields.map(([label, value, mono]) => (
+              <div key={label} className="min-w-0">
+                <dt className="text-xs text-(--color-text-muted)">{label}</dt>
+                <dd className={clsx('mt-0.5 break-all text-[13px] text-(--color-text)', mono && 'font-mono text-xs')}>{value}</dd>
+              </div>
+            ))}
+          </dl>
+
+          <div>
+            <div className="mb-1 flex items-center justify-between">
+              <span className="text-xs text-(--color-text-muted)">Audit hash</span>
+              <CopyButton text={auditHash} size="xs" label="Copy audit hash" />
+            </div>
+            <div className="break-all rounded-md bg-(--color-surface-2) px-2.5 py-2 font-mono text-xs text-(--color-text-muted)">{auditHash}</div>
+          </div>
+
+          <div>
+            <div className="mb-1 text-xs text-(--color-text-muted)">Details</div>
+            {hasDetails ? (
+              <pre className="overflow-x-auto whitespace-pre-wrap break-all rounded-md bg-(--color-surface-2) px-3 py-2.5 font-mono text-xs leading-relaxed text-(--color-text)">
+                {JSON.stringify(details, null, 2)}
+              </pre>
+            ) : (
+              <p className="text-[13px] text-(--color-text-dim)">No additional details were recorded for this entry.</p>
+            )}
+          </div>
+        </div>
+      </aside>
+    </div>,
+    document.body,
   )
 }

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { PageHeader } from '@/components/layout/AppLayout'
-import { Card, EmptyState, ErrorState, LoadingState, Button, Input, Tag, SectionHeader } from '@/components/common'
+import { Card, EmptyState, ErrorState, LoadingState, Button, Input, Tag, SectionHeader, Panel, IconButton, ConfirmDialog } from '@/components/common'
+import { Building2, Pencil, Trash2 } from 'lucide-react'
 import { useOrganizations, useOrganizationMutations, useAgents } from '@/hooks'
 import { formatDate } from '@/utils'
 import type { Organization } from '@/types'
@@ -38,10 +39,10 @@ export function OrganizationsPage() {
   const orgs = useMemo(() => data ?? [], [data])
 
   return (
-    <div className="space-y-5">
-      <PageHeader title="Organizations" subtitle={`${orgs.length} orgs`} />
+    <div className="page-stack">
+      <PageHeader title="Organizations" subtitle={`${orgs.length} organization${orgs.length === 1 ? '' : 's'} · group agents to scope access`} />
 
-      <Card className="space-y-3">
+      <Card className="space-y-4">
         <SectionHeader title="Create organization" description="Group agents and assign them quickly" />
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Input label="Name" value={name} onChange={(e) => setName(e.target.value)} disabled={submitting} />
@@ -49,11 +50,11 @@ export function OrganizationsPage() {
           <Input label="Agent IDs (comma separated)" value={agentIdsInput} onChange={(e) => setAgentIdsInput(e.target.value)} disabled={submitting} />
         </div>
         <div className="space-y-2">
-          <label className="text-[11px] uppercase tracking-wide text-[--color-text-muted] font-semibold">Select agents</label>
+          <label className="text-[13px] font-medium text-(--color-text)">Select agents</label>
           <select
             multiple
             size={Math.min(8, Math.max(3, (agents.data ?? []).length))}
-            className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-2"
+            className="w-full rounded-lg border border-(--color-border) bg-(--color-surface) p-2 text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none"
             disabled={submitting || (agents.data ?? []).length === 0}
             value={[...agentSelections]}
             onChange={(e) => {
@@ -69,31 +70,31 @@ export function OrganizationsPage() {
             ))}
             {(!agents.data || agents.data.length === 0) && <option disabled>No agents available</option>}
           </select>
-          <p className="text-[10px] text-[--color-text-muted] font-mono">Use Ctrl/Cmd + click to multi-select; manual IDs still accepted.</p>
+          <p className="text-[11px] text-(--color-text-muted)">Use Ctrl/Cmd + click to multi-select; manual IDs still accepted.</p>
         </div>
         <Button size="sm" variant="primary" onClick={handleCreate} loading={submitting} disabled={!name.trim()}>
           Save organization
         </Button>
       </Card>
 
-      <Card padding={false}>
+      <Panel title="All organizations" icon={<Building2 />} flush>
         {isLoading ? (
           <LoadingState />
         ) : error ? (
-          <ErrorState error="Failed to load organizations" onRetry={refetch} />
+          <div className="p-4"><ErrorState error="Failed to load organizations" onRetry={refetch} /></div>
         ) : !orgs.length ? (
-          <EmptyState message="No organizations created yet" />
+          <EmptyState icon={<Building2 />} message="No organizations yet" detail="Create one above to group agents and scope user access." />
         ) : (
-          <table className="w-full text-sm">
+          <table className="atlas-table">
             <thead>
-              <tr className="border-b border-[--color-border] text-[--color-text-muted] text-xs uppercase">
-                <th className="px-3 py-2 text-left">Name</th>
-                <th className="px-3 py-2 text-left">Agents</th>
-                <th className="px-3 py-2 text-left">Updated</th>
-                <th className="px-3 py-2 text-left">Actions</th>
+              <tr>
+                <th>Name</th>
+                <th>Agents</th>
+                <th>Updated</th>
+                <th className="!text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[--color-border]">
+            <tbody>
               {orgs.map((org) => (
                 <OrganizationRow
                   key={org.id}
@@ -108,13 +109,14 @@ export function OrganizationsPage() {
             </tbody>
           </table>
         )}
-      </Card>
+      </Panel>
     </div>
   )
 }
 
 function OrganizationRow({ org, onUpdate, onDelete, updating, deleting, agents }: { org: Organization; onUpdate: (data: { name?: string; description?: string; agent_ids?: string[] }) => void; onDelete: () => void; updating: boolean; deleting: boolean; agents: { agent_id: string; hostname: string }[] }) {
   const [editing, setEditing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
   const [name, setName] = useState(org.name)
   const [description, setDescription] = useState(org.description ?? '')
   const [agentInput, setAgentInput] = useState(org.agent_ids.join(', '))
@@ -132,25 +134,25 @@ function OrganizationRow({ org, onUpdate, onDelete, updating, deleting, agents }
   }
 
   return (
-    <tr className="hover:bg-[--color-surface-2]">
-      <td className="px-3 py-2 font-mono text-[--color-text]">
+    <tr>
+      <td className="text-(--color-text)">
         {editing ? (
           <Input value={name} onChange={(e) => setName(e.target.value)} disabled={updating || deleting} />
         ) : (
-          <div className="flex items-center gap-2">
-            <span>{org.name}</span>
-            <Tag>{org.id}</Tag>
+          <div className="min-w-0">
+            <div className="font-medium">{org.name}</div>
+            {org.description && <div className="truncate text-xs text-(--color-text-muted)">{org.description}</div>}
           </div>
         )}
       </td>
-      <td className="px-3 py-2 text-xs text-[--color-text-muted]">
+      <td className="text-xs text-(--color-text-muted)">
         {editing ? (
           <div className="space-y-2">
             <Input value={agentInput} onChange={(e) => setAgentInput(e.target.value)} disabled={updating || deleting} />
             <select
               multiple
               size={Math.min(8, Math.max(3, agents.length))}
-              className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-2"
+              className="w-full rounded-lg border border-(--color-border) bg-(--color-surface) p-2 text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none"
               disabled={updating || deleting || agents.length === 0}
               value={[...agentSelections]}
               onChange={(e) => {
@@ -166,15 +168,22 @@ function OrganizationRow({ org, onUpdate, onDelete, updating, deleting, agents }
               ))}
               {agents.length === 0 && <option disabled>No agents available</option>}
             </select>
-            <p className="text-[10px] text-[--color-text-muted] font-mono">Use Ctrl/Cmd + click to multi-select; manual IDs are merged.</p>
+            <p className="text-[11px] text-(--color-text-muted)">Use Ctrl/Cmd + click to multi-select; manual IDs are merged.</p>
           </div>
         ) : (
-          <span>{org.agent_ids.join(', ') || '—'}</span>
+          org.agent_ids.length ? (
+            <div className="flex max-w-md flex-wrap gap-1">
+              {org.agent_ids.slice(0, 6).map((id) => (
+                <span key={id} title={id}><Tag>{agents.find((a) => a.agent_id === id)?.hostname ?? `${id.slice(0, 12)}…`}</Tag></span>
+              ))}
+              {org.agent_ids.length > 6 && <Tag>+{org.agent_ids.length - 6}</Tag>}
+            </div>
+          ) : <span className="text-(--color-text-dim)">No agents</span>
         )}
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted] text-xs">{org.updated_at ? formatDate(org.updated_at) : '—'}</td>
-      <td className="px-3 py-2">
-        <div className="flex gap-2">
+      <td className="text-(--color-text-muted) text-xs">{org.updated_at ? formatDate(org.updated_at) : '—'}</td>
+      <td>
+        <div className="flex justify-end gap-2">
           {editing ? (
             <>
               <Button size="sm" variant="primary" onClick={save} disabled={!name.trim()} loading={updating}>Save</Button>
@@ -182,8 +191,18 @@ function OrganizationRow({ org, onUpdate, onDelete, updating, deleting, agents }
             </>
           ) : (
             <>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(true)} disabled={updating || deleting}>Edit</Button>
-              <Button size="sm" variant="danger" onClick={() => { if (window.confirm(`Delete organization "${org.name}"?`)) { onDelete() } }} loading={deleting} disabled={updating}>Delete</Button>
+              <Button size="sm" variant="secondary" onClick={() => setEditing(true)} disabled={updating || deleting}><Pencil /> Edit</Button>
+              <IconButton size="sm" aria-label={`Delete ${org.name}`} title="Delete organization" onClick={() => setConfirmDelete(true)} disabled={updating || deleting} className="hover:!bg-(--color-red-dim) hover:!text-(--color-red)"><Trash2 /></IconButton>
+              {confirmDelete && (
+                <ConfirmDialog
+                  title="Delete organization"
+                  message={`Delete "${org.name}"? Users scoped to it will lose access to its agents.`}
+                  confirmLabel="Delete"
+                  danger
+                  onConfirm={() => { setConfirmDelete(false); onDelete() }}
+                  onCancel={() => setConfirmDelete(false)}
+                />
+              )}
             </>
           )}
         </div>

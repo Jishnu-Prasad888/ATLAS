@@ -11,6 +11,7 @@ import {
   SectionHeader,
   KvRow,
 } from '@/components/common'
+import { AlertTriangle, KeyRound, Moon, Sun } from 'lucide-react'
 import { validatePassword, mapServerErrors } from '@/utils'
 import { useCopyToClipboard } from '@/hooks'
 import { env } from '@/config/env'
@@ -39,116 +40,103 @@ export function SettingsPage() {
   }
 
   return (
-    <div>
-      <PageHeader title="Settings" subtitle="Account and connection settings" />
+    <div className="page-stack">
+      <PageHeader title="Settings" subtitle="Your account, appearance and security" />
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        {/* Profile */}
-        <Card>
-          <SectionHeader title="Account" />
-          <KvRow label="Username" value={user?.username ?? '--'} />
-          <KvRow label="Role" value={user?.role ?? '--'} />
-        </Card>
-
-        {/* Server config */}
-        <Card>
-          <SectionHeader title="Connection" />
-          <KvRow label="API Base" value={env.restBase || 'proxy (same origin)'} />
-          <KvRow label="WebSocket" value={env.wsUrl} />
-          <p className="text-xs text-[--color-text-dim] font-mono mt-3">
-            To change server connection settings, update environment variables and rebuild.
-          </p>
-        </Card>
-
-        {/* Theme */}
-        <Card>
-          <SectionHeader title="Theme" />
-          <p className="text-xs text-[--color-text-muted] font-mono mb-4 leading-relaxed">
-            Switch between dark and light mode.
-          </p>
-          <div className="flex items-center gap-3">
-            <Button
-              variant={theme === 'dark' ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => setTheme('dark')}
-            >
-              Dark
-            </Button>
-            <Button
-              variant={theme === 'light' ? 'primary' : 'secondary'}
-              size="sm"
-              onClick={() => setTheme('light')}
-            >
-              Light
-            </Button>
-          </div>
-        </Card>
-
-        {/* Password change */}
-        <Card>
-          <SectionHeader title="Change Password" />
-          <PasswordChangeForm />
-        </Card>
-
-        {/* Recovery key */}
-        <Card>
-          <SectionHeader title="Recovery Key" />
-          <p className="text-xs text-[--color-text-muted] font-mono mb-4 leading-relaxed">
-            A recovery key lets you reset your password without administrator assistance.
-            Generating a new key invalidates the previous one.
-          </p>
-
-          {recoveryKey ? (
-            <div className="space-y-3">
-              <p className="text-xs font-mono text-yellow-400 border border-yellow-900 bg-yellow-950/30 p-2 rounded">
-                Save this key now. It will not be shown again.
-              </p>
-              <div className="bg-[--color-bg] rounded border border-[--color-border] p-3">
-                <p className="text-sm font-mono text-green-400 tracking-widest text-center select-all break-all">
-                  {recoveryKey}
-                </p>
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
+        <div className="space-y-4">
+          <Card>
+            <SectionHeader title="Account" />
+            <div className="flex items-center gap-3">
+              <span className="grid size-11 place-items-center rounded-full bg-(--color-accent-dim) text-sm font-semibold text-(--color-accent)">
+                {(user?.username ?? '?').slice(0, 2).toUpperCase()}
+              </span>
+              <div>
+                <div className="text-sm font-semibold text-(--color-text)">{user?.username ?? '--'}</div>
+                <div className="text-[13px] capitalize text-(--color-text-muted)">{user?.role ?? '--'}</div>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full"
-                onClick={() => copy(recoveryKey)}
-              >
-                {copied ? 'Copied' : 'Copy to clipboard'}
-              </Button>
-              <label className="flex items-start gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={confirmed}
-                  onChange={(e) => setConfirmed(e.target.checked)}
-                  className="mt-0.5"
-                />
-                <span className="text-xs font-mono text-[--color-text-muted]">
-                  I have saved this key in a secure location.
-                </span>
-              </label>
-              {confirmed && (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="w-full"
-                  onClick={() => setRecoveryKey(null)}
-                >
-                  Done
-                </Button>
-              )}
             </div>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              onClick={handleGenerateKey}
-              loading={generatingKey}
-            >
-              Generate Recovery Key
-            </Button>
-          )}
-        </Card>
+          </Card>
+
+          <Card>
+            <SectionHeader title="Appearance" description="Choose how ATLAS looks on this device" />
+            <div className="grid grid-cols-2 gap-3">
+              {(['dark', 'light'] as const).map((t) => (
+                <button
+                  key={t}
+                  type="button"
+                  onClick={() => setTheme(t)}
+                  aria-pressed={theme === t}
+                  className={`group overflow-hidden rounded-lg border text-left transition-colors ${theme === t ? 'border-(--color-accent) ring-2 ring-(--color-accent)/20' : 'border-(--color-border) hover:border-(--color-border-strong)'}`}
+                >
+                  <div className={`flex h-20 gap-1.5 p-2 ${t === 'dark' ? 'bg-[#0b0c0e]' : 'bg-[#f5f6f8]'}`}>
+                    <div className={`w-1/4 rounded ${t === 'dark' ? 'bg-[#121418]' : 'bg-white'}`} />
+                    <div className="flex flex-1 flex-col gap-1.5">
+                      <div className={`h-3 w-2/3 rounded ${t === 'dark' ? 'bg-[#1f232a]' : 'bg-[#e2e5e9]'}`} />
+                      <div className={`flex-1 rounded ${t === 'dark' ? 'bg-[#121418]' : 'bg-white'}`} />
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 px-3 py-2 text-[13px] font-medium text-(--color-text)">
+                    {t === 'dark' ? <Moon className="size-3.5" /> : <Sun className="size-3.5" />}
+                    {t === 'dark' ? 'Dark' : 'Light'}
+                  </div>
+                </button>
+              ))}
+            </div>
+          </Card>
+
+          <Card>
+            <SectionHeader title="Connection" description="Set at build time through environment variables" />
+            <KvRow label="API base" value={<span className="font-mono text-xs">{env.restBase || 'Same origin (proxy)'}</span>} />
+            <KvRow label="WebSocket" value={<span className="break-all font-mono text-xs">{env.wsUrl}</span>} />
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <SectionHeader title="Change password" />
+            <PasswordChangeForm />
+          </Card>
+
+          <Card>
+            <SectionHeader title="Recovery key" description="Reset your password without an administrator. A new key replaces the old one." />
+
+            {recoveryKey ? (
+              <div className="space-y-3">
+                <div className="flex items-start gap-2 rounded-lg border border-(--color-yellow)/35 bg-(--color-yellow-dim) px-3 py-2.5 text-[13px] text-(--color-text)">
+                  <AlertTriangle className="mt-0.5 size-4 shrink-0 text-(--color-yellow)" />
+                  Save this key now. It will not be shown again.
+                </div>
+                <div className="rounded-lg border border-(--color-border) bg-(--color-surface-2) p-3">
+                  <p className="select-all break-all text-center font-mono text-sm tracking-wider text-(--color-text)">
+                    {recoveryKey}
+                  </p>
+                </div>
+                <Button variant="secondary" size="sm" className="w-full" onClick={() => copy(recoveryKey)}>
+                  {copied ? 'Copied' : 'Copy to clipboard'}
+                </Button>
+                <label className="flex cursor-pointer items-start gap-2">
+                  <input
+                    type="checkbox"
+                    checked={confirmed}
+                    onChange={(e) => setConfirmed(e.target.checked)}
+                    className="mt-0.5 accent-(--color-accent)"
+                  />
+                  <span className="text-[13px] text-(--color-text-muted)">I have saved this key in a secure location.</span>
+                </label>
+                {confirmed && (
+                  <Button variant="primary" size="sm" className="w-full" onClick={() => setRecoveryKey(null)}>
+                    Done
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <Button variant="secondary" size="sm" onClick={handleGenerateKey} loading={generatingKey}>
+                <KeyRound /> Generate recovery key
+              </Button>
+            )}
+          </Card>
+        </div>
       </div>
     </div>
   )
@@ -198,10 +186,10 @@ function PasswordChangeForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-3" noValidate>
       {errors._global && (
-        <p className="text-xs text-red-400 font-mono">{errors._global}</p>
+        <p className="text-xs text-(--color-red)">{errors._global}</p>
       )}
       <Input
-        label="Current Password"
+        label="Current password"
         type="password"
         value={oldPassword}
         onChange={(e) => setOldPassword(e.target.value)}
@@ -210,7 +198,7 @@ function PasswordChangeForm() {
         disabled={loading}
       />
       <Input
-        label="New Password"
+        label="New password"
         type="password"
         value={newPassword}
         onChange={(e) => setNewPassword(e.target.value)}
@@ -220,7 +208,7 @@ function PasswordChangeForm() {
         disabled={loading}
       />
       <Input
-        label="Confirm New Password"
+        label="Confirm new password"
         type="password"
         value={confirmPassword}
         onChange={(e) => setConfirmPassword(e.target.value)}
@@ -229,7 +217,7 @@ function PasswordChangeForm() {
         disabled={loading}
       />
       <Button type="submit" variant="primary" size="sm" loading={loading}>
-        Change Password
+        Update password
       </Button>
     </form>
   )

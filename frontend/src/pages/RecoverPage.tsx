@@ -52,11 +52,11 @@ export function RecoverPage() {
 
   if (step === 'success') {
     return (
-      <div className="min-h-screen bg-[--color-bg] flex items-center justify-center p-4">
+      <div className="min-h-screen bg-(--color-bg) flex items-center justify-center p-4">
         <div className="w-full max-w-sm">
           <div className="mb-6">
-            <p className="text-xs font-mono text-[--color-text-dim] uppercase tracking-widest mb-1">Beacon</p>
-            <h1 className="text-lg font-mono font-semibold text-[--color-text]">Password reset</h1>
+            <p className="text-xs font-mono text-(--color-text-dim) uppercase tracking-widest mb-1">Beacon</p>
+            <h1 className="text-lg font-mono font-semibold text-(--color-text)">Password reset</h1>
           </div>
 
           <Card className="space-y-4">
@@ -64,7 +64,7 @@ export function RecoverPage() {
               Your new recovery key is shown below. Save it now — it will not be shown again.
             </p>
 
-            <div className="bg-[--color-bg] rounded border border-[--color-border] p-3">
+            <div className="bg-(--color-bg) rounded border border-(--color-border) p-3">
               <p className="text-sm font-mono text-green-400 tracking-widest text-center select-all break-all">
                 {newKey}
               </p>
@@ -72,21 +72,21 @@ export function RecoverPage() {
 
             <button
               onClick={() => copy(newKey)}
-              className="w-full h-7 rounded border border-[--color-border] text-xs font-mono text-[--color-text-muted] hover:text-[--color-text] hover:border-[--color-border-strong] transition-colors"
+              className="w-full h-7 rounded border border-(--color-border) text-xs font-mono text-(--color-text-muted) hover:text-(--color-text) hover:border-(--color-border-strong) transition-colors"
             >
               {copied ? 'Copied to clipboard' : 'Copy to clipboard'}
             </button>
 
             <label className="flex items-start gap-2 cursor-pointer">
               <input type="checkbox" id="saved-key-confirm" className="mt-0.5" />
-              <span className="text-xs font-mono text-[--color-text-muted]">
+              <span className="text-xs font-mono text-(--color-text-muted)">
                 I have saved this recovery key in a secure location.
               </span>
             </label>
 
             <Link
               to="/login"
-              className="block w-full text-center h-8 leading-8 rounded border border-[--color-border] text-xs font-mono text-[--color-text-muted] hover:text-[--color-text] hover:bg-[--color-surface-2] transition-colors"
+              className="block w-full text-center h-8 leading-8 rounded border border-(--color-border) text-xs font-mono text-(--color-text-muted) hover:text-(--color-text) hover:bg-(--color-surface-2) transition-colors"
             >
               Back to sign in
             </Link>
@@ -97,12 +97,12 @@ export function RecoverPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[--color-bg] flex items-center justify-center p-4">
+    <div className="min-h-screen bg-(--color-bg) flex items-center justify-center p-4">
       <div className="w-full max-w-xs">
         <div className="mb-8">
-          <p className="text-xs font-mono text-[--color-text-dim] uppercase tracking-widest mb-1">Beacon</p>
-          <h1 className="text-lg font-mono font-semibold text-[--color-text]">Account recovery</h1>
-          <p className="text-xs text-[--color-text-muted] mt-1 font-mono">Reset password using recovery key</p>
+          <p className="text-xs font-mono text-(--color-text-dim) uppercase tracking-widest mb-1">Beacon</p>
+          <h1 className="text-lg font-mono font-semibold text-(--color-text)">Account recovery</h1>
+          <p className="text-xs text-(--color-text-muted) mt-1 font-mono">Reset password using recovery key</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-3" noValidate>
@@ -153,7 +153,7 @@ export function RecoverPage() {
         <div className="mt-4 text-center">
           <Link
             to="/login"
-            className="text-xs font-mono text-[--color-text-muted] hover:text-[--color-text] transition-colors"
+            className="text-xs font-mono text-(--color-text-muted) hover:text-(--color-text) transition-colors"
           >
             Back to sign in
           </Link>

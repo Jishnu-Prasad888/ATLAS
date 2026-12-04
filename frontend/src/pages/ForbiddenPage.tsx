@@ -8,23 +8,23 @@ export function ForbiddenPage() {
   const { user } = useAuthStore()
 
   return (
-    <div className="max-w-2xl mx-auto">
-      <PageHeader title="403 Forbidden" subtitle="You do not have access to this page" />
+    <div className="page-stack mx-auto w-full max-w-2xl pt-6">
+      <PageHeader title="Access denied" subtitle="You do not have access to this page" />
 
       <Card className="space-y-4">
-        <p className="text-sm font-mono text-[--color-text] leading-relaxed">
+        <p className="text-sm text-(--color-text) leading-relaxed">
           The requested action is not permitted for your role or assigned resources. If you believe you should have
           access, ask an administrator to grant the appropriate permissions.
         </p>
 
-        <div className="rounded-lg border border-[--color-border] bg-[--color-surface-2] px-3.5 py-3 text-xs font-mono text-[--color-text-dim]">
+        <div className="rounded-lg border border-(--color-border) bg-(--color-surface-2) px-3.5 py-3 text-[13px] text-(--color-text-muted)">
           <div className="flex items-center justify-between">
             <span>User</span>
-            <span className="text-[--color-text]">{user?.username ?? 'unknown'}</span>
+            <span className="text-(--color-text)">{user?.username ?? 'unknown'}</span>
           </div>
           <div className="flex items-center justify-between mt-2">
             <span>Role</span>
-            <span className="text-[--color-text] uppercase tracking-wide">{user?.role ?? 'n/a'}</span>
+            <span className="text-(--color-text)">{user?.role ?? 'n/a'}</span>
           </div>
         </div>
 

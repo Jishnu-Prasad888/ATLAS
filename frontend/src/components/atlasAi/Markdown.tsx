@@ -4,17 +4,17 @@ import type { Components } from 'react-markdown'
 
 export const atlasAiMarkdownComponents: Components = {
   p: ({ children, ...props }) => (
-    <p className="mb-2 leading-relaxed text-[--color-text] last:mb-0" {...props}>
+    <p className="mb-2 leading-relaxed text-(--color-text) last:mb-0" {...props}>
       {children}
     </p>
   ),
   ul: ({ children, ...props }) => (
-    <ul className="mb-2 list-disc space-y-1 pl-5 text-[--color-text] last:mb-0" {...props}>
+    <ul className="mb-2 list-disc space-y-1 pl-5 text-(--color-text) last:mb-0" {...props}>
       {children}
     </ul>
   ),
   ol: ({ children, ...props }) => (
-    <ol className="mb-2 list-decimal space-y-1 pl-5 text-[--color-text] last:mb-0" {...props}>
+    <ol className="mb-2 list-decimal space-y-1 pl-5 text-(--color-text) last:mb-0" {...props}>
       {children}
     </ol>
   ),
@@ -50,11 +50,11 @@ export const atlasAiMarkdownComponents: Components = {
     )
   },
   blockquote: ({ children, ...props }) => (
-    <blockquote className="mb-2 border-l-2 border-[#3f5879] pl-3 text-[--color-text]" {...props}>
+    <blockquote className="mb-2 border-l-2 border-[#3f5879] pl-3 text-(--color-text)" {...props}>
       {children}
     </blockquote>
   ),
-  hr: (props) => <hr className="my-3 border-t border-[--color-border]" {...props} />,
+  hr: (props) => <hr className="my-3 border-t border-(--color-border)" {...props} />,
 }
 
 export const atlasAiMarkdownPlugins = [remarkGfm]

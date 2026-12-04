@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Inbox, Trash2, UserPlus, Users as UsersIcon } from 'lucide-react'
 import { useUsers, useUserMutations, useRegistrations, useRegistrationDecisions, useOrganizations, useAgents } from '@/hooks'
 import { useAuthStore } from '@/store/authStore'
 import { PageHeader } from '@/components/layout/AppLayout'
@@ -14,6 +15,8 @@ import {
   ErrorState,
   StatusBadge,
   SectionHeader,
+  Panel,
+  IconButton,
 } from '@/components/common'
 import { validateUsername, validatePassword, validateEmail, mapServerErrors, formatDate, timeAgo } from '@/utils'
 import { ApiError } from '@/api'
@@ -48,13 +51,13 @@ export function UsersPage() {
   const [deleteTarget, setDeleteTarget] = useState<User | null>(null)
 
   return (
-    <div>
+    <div className="page-stack">
       <PageHeader
         title="Users"
-        subtitle={`${users?.length ?? 0} accounts`}
+        subtitle={`${users?.length ?? 0} accounts · manage roles, approvals and access`}
         actions={
-          <Button size="sm" variant="primary" onClick={() => setShowCreate((v) => !v)}>
-            {showCreate ? 'Cancel' : 'New User'}
+          <Button size="sm" variant={showCreate ? 'secondary' : 'primary'} onClick={() => setShowCreate((v) => !v)}>
+            {showCreate ? 'Cancel' : <><UserPlus /> New user</>}
           </Button>
         }
       />
@@ -74,8 +77,8 @@ export function UsersPage() {
       )}
 
       {showCreate && (
-      <Card className="mb-5">
-        <SectionHeader title="Create User" />
+      <Card>
+        <SectionHeader title="Create user" description="New accounts are active immediately" />
         <CreateUserForm
           organizations={organizations.data ?? []}
           agents={agents.data ?? []}
@@ -85,25 +88,24 @@ export function UsersPage() {
       </Card>
       )}
 
-      <Card className="mb-5">
-        <SectionHeader title="Registrations" description="Approve or reject new access requests" />
+      <Panel title="Registration requests" icon={<Inbox />} description="Approve or reject new access requests" flush>
         {registrations.isLoading ? (
           <LoadingState />
         ) : registrations.error ? (
-          <ErrorState error="Failed to load registrations" onRetry={registrations.refetch} />
+          <div className="p-4"><ErrorState error="Failed to load registrations" onRetry={registrations.refetch} /></div>
         ) : !registrations.data?.length ? (
-          <EmptyState message="No pending registrations" />
+          <EmptyState icon={<Inbox />} message="No pending registrations" detail="New sign-up requests will appear here for review." />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs">
+            <table className="atlas-table">
               <thead>
-                <tr className="border-b border-[--color-border] text-[--color-text-muted] uppercase tracking-wide">
+                <tr>
                   {['User', 'Role', 'Reason', 'Submitted', 'Status', 'Actions'].map((h) => (
-                    <th key={h} className="px-3 py-2 text-left">{h}</th>
+                    <th key={h}>{h}</th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[--color-border]">
+              <tbody>
                 {registrations.data?.map((req) => (
                   <RegistrationRow key={req.id} request={req} decisions={registrationDecisions} organizations={organizations.data ?? []} agents={agents.data ?? []} />
                 ))}
@@ -111,28 +113,28 @@ export function UsersPage() {
             </table>
           </div>
         )}
-      </Card>
+      </Panel>
 
-      <Card padding={false}>
+      <Panel title="Accounts" icon={<UsersIcon />} description={`${users?.length ?? 0} users`} flush>
         {isLoading ? (
           <LoadingState />
         ) : error ? (
-          <ErrorState error="Failed to load users" onRetry={refetch} />
+          <div className="p-4"><ErrorState error="Failed to load users" onRetry={refetch} /></div>
         ) : !users?.length ? (
           <EmptyState message="No users" />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs font-mono">
+            <table className="atlas-table">
               <thead>
-                <tr className="border-b border-[--color-border]">
-                  {['Username', 'Email', 'Role', 'Approval', 'Status', 'Last Login', 'Created', 'Actions'].map((h) => (
-                    <th key={h} className="text-left px-3 py-2 text-[--color-text-muted] font-normal uppercase tracking-wide whitespace-nowrap">
+                <tr>
+                  {['Username', 'Email', 'Role', 'Approval', 'Status', 'Last login', 'Created', ''].map((h) => (
+                    <th key={h}>
                       {h}
                     </th>
                   ))}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[--color-border]">
+              <tbody>
                 {users.map((u) => (
                   <UserRow
                     key={u.id}
@@ -147,7 +149,7 @@ export function UsersPage() {
             </table>
           </div>
         )}
-      </Card>
+      </Panel>
     </div>
   )
 }
@@ -181,59 +183,59 @@ function RegistrationRow({ request, decisions, organizations, agents }: { reques
   }
 
   return (
-    <tr className="hover:bg-[--color-surface-2]">
-      <td className="px-3 py-2 font-mono text-[--color-text]">
+    <tr>
+      <td className="text-(--color-text)">
         {request.username}
-        <span className="text-[--color-text-muted] ml-2">{request.email}</span>
+        <span className="text-(--color-text-muted) ml-2">{request.email}</span>
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted]">
+      <td className="text-(--color-text-muted)">
         <select
           value={role}
           onChange={(e) => setRole(e.target.value as Role)}
-          className="bg-transparent text-xs font-mono border border-[--color-border] rounded px-1.5 py-1"
+          className="h-8 rounded-md border border-(--color-border) bg-(--color-surface) px-2 text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none"
           disabled={pending !== null}
         >
-          <option value="viewer">viewer</option>
-          <option value="moderator">moderator</option>
-          <option value="administrator">administrator</option>
-          <option value="guest">guest</option>
+          <option value="viewer">Viewer</option>
+          <option value="moderator">Moderator</option>
+          <option value="administrator">Administrator</option>
+          <option value="guest">Guest</option>
         </select>
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted]">{request.reason || '—'}</td>
-      <td className="px-3 py-2 text-[--color-text-muted]">{formatDate(request.created_at)}</td>
-      <td className="px-3 py-2">
+      <td className="text-(--color-text-muted)">{request.reason || '—'}</td>
+      <td className="text-(--color-text-muted)">{formatDate(request.created_at)}</td>
+      <td>
         <StatusBadge
           status={request.status.toUpperCase()}
           variant={request.status === 'approved' ? 'online' : request.status === 'pending' ? 'warning' : 'error'}
         />
       </td>
-      <td className="px-3 py-2">
+      <td>
         <div className="flex flex-col gap-2">
-          <div className="flex items-center gap-2 text-[--color-text-muted]">
+          <div className="flex items-center gap-2 text-(--color-text-muted)">
             <Toggle checked={accessAll} onChange={setAccessAll} disabled={pending !== null} />
-            <span className="text-xs font-mono">Access all agents</span>
+            <span className="text-[13px] text-(--color-text)">Access all agents</span>
           </div>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
           <input
             value={agentIds}
             onChange={(e) => setAgentIds(e.target.value)}
                 placeholder="Agent IDs"
-                className="text-xs font-mono border border-[--color-border] rounded px-2 py-1 bg-transparent text-[--color-text]"
+                className="h-8 rounded-md border border-(--color-border) bg-(--color-surface) px-2 text-[13px] text-(--color-text) placeholder:text-(--color-text-dim) focus:border-(--color-accent) focus:outline-none"
                 disabled={pending !== null}
               />
           <input
             value={orgIds}
             onChange={(e) => setOrgIds(e.target.value)}
             placeholder="Org IDs"
-            className="text-xs font-mono border border-[--color-border] rounded px-2 py-1 bg-transparent text-[--color-text]"
+            className="h-8 rounded-md border border-(--color-border) bg-(--color-surface) px-2 text-[13px] text-(--color-text) placeholder:text-(--color-text-dim) focus:border-(--color-accent) focus:outline-none"
             disabled={pending !== null}
           />
           <div className="col-span-full space-y-2">
-            <label className="text-[10px] uppercase tracking-wide text-[--color-text-muted] font-semibold">Select agents</label>
+            <label className="text-xs font-medium text-(--color-text-muted)">Select agents</label>
             <select
               multiple
               size={Math.min(4, Math.max(2, agents.length))}
-              className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-1.5"
+              className="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-1.5 text-[13px] text-(--color-text)"
               disabled={pending !== null || agents.length === 0}
               value={[...agentSelections]}
               onChange={(e) => {
@@ -251,11 +253,11 @@ function RegistrationRow({ request, decisions, organizations, agents }: { reques
             </select>
           </div>
           <div className="col-span-full space-y-2">
-            <label className="text-[10px] uppercase tracking-wide text-[--color-text-muted] font-semibold">Select organizations</label>
+            <label className="text-xs font-medium text-(--color-text-muted)">Select organizations</label>
             <select
               multiple
               size={Math.min(4, Math.max(2, organizations.length))}
-              className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-1.5"
+              className="w-full rounded-md border border-(--color-border) bg-(--color-surface) p-1.5 text-[13px] text-(--color-text)"
               disabled={pending !== null || organizations.length === 0}
               value={[...orgSelections].map(String)}
               onChange={(e) => {
@@ -301,51 +303,56 @@ function UserRow({
   onRoleChange: (role: Role) => void
 }) {
   return (
-    <tr className="hover:bg-[--color-surface-2] transition-colors">
-      <td className="px-3 py-2 text-[--color-text] font-medium">
+    <tr>
+      <td className="text-(--color-text) font-medium">
         {user.username}
-        {isSelf && <span className="ml-1.5 text-[--color-text-dim]">(you)</span>}
+        {isSelf && <span className="ml-1.5 rounded bg-(--color-accent-dim) px-1.5 py-0.5 text-[11px] font-medium text-(--color-accent)">You</span>}
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted]">{user.email || '--'}</td>
-      <td className="px-3 py-2">
+      <td className="text-(--color-text-muted)">{user.email || '--'}</td>
+      <td>
         <select
           value={user.role}
           onChange={(e) => onRoleChange(e.target.value as Role)}
           disabled={isSelf}
-          className="bg-transparent text-xs font-mono text-[--color-text] border border-[--color-border] rounded px-1.5 py-0.5 disabled:opacity-40"
+          className="h-8 cursor-pointer rounded-md border border-(--color-border) bg-(--color-surface) px-2 text-[13px] capitalize text-(--color-text) focus:border-(--color-accent) focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
         >
-           <option value="viewer">viewer</option>
-           <option value="moderator">moderator</option>
-           <option value="administrator">administrator</option>
-           <option value="guest">guest</option>
+           <option value="viewer">Viewer</option>
+           <option value="moderator">Moderator</option>
+           <option value="administrator">Administrator</option>
+           <option value="guest">Guest</option>
          </select>
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted] uppercase tracking-wide text-[10px]">
-        {user.approval_status}
+      <td>
+        <StatusBadge
+          status={user.approval_status}
+          variant={user.approval_status === 'approved' ? 'online' : user.approval_status === 'pending' ? 'warning' : 'error'}
+        />
       </td>
-      <td className="px-3 py-2">
+      <td>
         <StatusBadge
           status={user.is_active ? 'active' : 'inactive'}
           variant={user.is_active ? 'online' : 'muted'}
         />
       </td>
-      <td className="px-3 py-2 text-[--color-text-muted]">{user.last_login ? timeAgo(user.last_login) : 'Never'}</td>
-      <td className="px-3 py-2 text-[--color-text-muted]">{formatDate(user.created_at)}</td>
-      <td className="px-3 py-2">
-        <div className="flex items-center gap-2">
+      <td className="text-(--color-text-muted)">{user.last_login ? timeAgo(user.last_login) : 'Never'}</td>
+      <td className="text-(--color-text-muted)">{formatDate(user.created_at)}</td>
+      <td>
+        <div className="flex items-center justify-end gap-3">
           <Toggle
             checked={user.is_active}
             onChange={onToggle}
             disabled={isSelf}
           />
-          <Button
+          <IconButton
             size="sm"
-            variant="danger"
             onClick={onDelete}
             disabled={isSelf}
+            aria-label={`Delete ${user.username}`}
+            title="Delete user"
+            className="hover:!bg-(--color-red-dim) hover:!text-(--color-red)"
           >
-            Delete
-          </Button>
+            <Trash2 />
+          </IconButton>
         </div>
       </td>
     </tr>
@@ -462,10 +469,10 @@ function CreateUserForm({
           onChange={(e) => setRole(e.target.value as Role)}
           disabled={loading}
         >
-          <option value="viewer">viewer</option>
-          <option value="moderator">moderator</option>
-          <option value="administrator">administrator</option>
-          <option value="guest">guest</option>
+          <option value="viewer">Viewer</option>
+          <option value="moderator">Moderator</option>
+          <option value="administrator">Administrator</option>
+          <option value="guest">Guest</option>
         </Select>
         {role === 'guest' && (
           <div className="grid grid-cols-2 gap-2 col-span-full">
@@ -486,20 +493,20 @@ function CreateUserForm({
               onChange={(e) => setGuestExpireHours(Number(e.target.value))}
               disabled={loading}
             />
-            <p className="col-span-full text-[10px] text-[--color-text-muted] font-mono">Guest access auto-revokes after this duration. Leave 0/0 for no expiry.</p>
+            <p className="col-span-full text-[11px] text-(--color-text-muted)">Guest access auto-revokes after this duration. Leave 0/0 for no expiry.</p>
           </div>
         )}
-        <div className="flex items-center gap-2 text-[--color-text-muted]">
+        <div className="flex items-center gap-2 text-(--color-text-muted)">
           <Toggle checked={accessAll} onChange={setAccessAll} disabled={loading} />
-          <span className="text-xs font-mono">Access all agents</span>
+          <span className="text-[13px] text-(--color-text)">Access all agents</span>
         </div>
         <Input label="Agent IDs (comma separated)" value={agentIds} onChange={(e) => setAgentIds(e.target.value)} disabled={loading} />
         <div className="col-span-full space-y-2">
-          <label className="text-[11px] uppercase tracking-wide text-[--color-text-muted] font-semibold">Select agents</label>
+          <label className="text-[13px] font-medium text-(--color-text)">Select agents</label>
           <select
             multiple
             size={Math.min(6, Math.max(3, agents.length))}
-            className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-2"
+            className="w-full rounded-lg border border-(--color-border) bg-(--color-surface) p-2 text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none"
             disabled={loading || agents.length === 0}
             value={[...agentSelections]}
             onChange={(e) => {
@@ -515,15 +522,15 @@ function CreateUserForm({
             ))}
             {agents.length === 0 && <option disabled>No agents available</option>}
           </select>
-          <p className="text-[10px] text-[--color-text-muted] font-mono">Use Ctrl/Cmd + click to multi-select</p>
+          <p className="text-[11px] text-(--color-text-muted)">Use Ctrl/Cmd + click to multi-select</p>
         </div>
         <Input label="Organization IDs (comma separated)" value={orgIds} onChange={(e) => setOrgIds(e.target.value)} disabled={loading} />
         <div className="col-span-full space-y-2">
-          <label className="text-[11px] uppercase tracking-wide text-[--color-text-muted] font-semibold">Select organizations</label>
+          <label className="text-[13px] font-medium text-(--color-text)">Select organizations</label>
           <select
             multiple
             size={Math.min(6, Math.max(3, organizations.length))}
-            className="w-full border border-[--color-border] bg-transparent text-[--color-text] text-xs font-mono rounded p-2"
+            className="w-full rounded-lg border border-(--color-border) bg-(--color-surface) p-2 text-[13px] text-(--color-text) focus:border-(--color-accent) focus:outline-none"
             disabled={loading || organizations.length === 0}
             value={[...orgSelections].map(String)}
             onChange={(e) => {
@@ -539,14 +546,14 @@ function CreateUserForm({
             ))}
             {organizations.length === 0 && <option disabled>No organizations available</option>}
           </select>
-          <p className="text-[10px] text-[--color-text-muted] font-mono">Use Ctrl/Cmd + click to multi-select</p>
+          <p className="text-[11px] text-(--color-text-muted)">Use Ctrl/Cmd + click to multi-select</p>
         </div>
       </div>
       {errors._global && (
-        <p className="text-xs text-red-400 mb-3">{errors._global}</p>
+        <p className="text-xs text-(--color-red) mb-3">{errors._global}</p>
       )}
       <Button type="submit" variant="primary" size="sm" loading={loading}>
-        Create User
+        Create user
       </Button>
     </form>
   )

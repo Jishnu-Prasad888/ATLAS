@@ -1,5 +1,7 @@
-import { useCallback, useState, useEffect } from 'react'
+import { useCallback, useState, useEffect, useMemo } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { clsx } from 'clsx'
+import { RefreshCw, Server, Wifi, AlertTriangle, WifiOff, Database, Activity, ScrollText, Clock, HeartPulse } from 'lucide-react'
 import { useFleetHealth, useAgents, useAgentHealth, usePersistedState } from '@/hooks'
 import { queryKeys } from '@/hooks/queryKeys'
 import { useAuthStore } from '@/store/authStore'
@@ -9,62 +11,31 @@ import {
   AgentStatusBadge,
   LoadingState,
   ErrorState,
+  EmptyState,
+  StatCard,
+  Panel,
+  InfoGrid,
+  StatusBadge,
 } from '@/components/common'
-import { timeAgo, formatBytes } from '@/utils'
+import { timeAgo, formatBytes, agentStatusVariant } from '@/utils'
+import type { AgentStatus } from '@/types'
 
-// ─── Vitals Strip ────────────────────────────────────────────────────────────
+// ─── Agent status dot ─────────────────────────────────────────────────────────
 
-function VitalStat({
-  label,
-  value,
-  accent,
-}: {
-  label: string
-  value: React.ReactNode
-  accent?: 'green' | 'yellow' | 'red' | 'default'
-}) {
-  const colors = {
-    green: 'text-emerald-400',
-    yellow: 'text-yellow-400',
-    red: 'text-red-400',
-    default: 'text-[--color-text]',
-  }
-  return (
-    <div className="flex flex-col gap-0.5 min-w-[80px]">
-      <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[--color-text-dim]">
-        {label}
-      </span>
-      <span
-        className={`text-xl font-mono font-semibold tabular-nums leading-tight ${colors[accent ?? 'default']}`}
-      >
-        {value}
-      </span>
-    </div>
-  )
+const dotTone = {
+  online: 'bg-(--color-green)',
+  warning: 'bg-(--color-yellow)',
+  error: 'bg-(--color-red)',
+  blue: 'bg-(--color-blue)',
+  muted: 'bg-(--color-text-dim)',
 }
 
-function VitalsDivider() {
-  return <div className="w-px self-stretch bg-[--color-border] mx-1 opacity-50" />
+function StatusDot({ status }: { status: string }) {
+  const v = agentStatusVariant(status as AgentStatus)
+  return <span className={clsx('size-2 shrink-0 rounded-full', dotTone[v])} aria-hidden="true" />
 }
 
-// ─── Status Pulse ─────────────────────────────────────────────────────────────
-
-function StatusPulse({ status }: { status: string }) {
-  if (status === 'online') {
-    return (
-      <span className="relative flex h-2 w-2 shrink-0">
-        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-        <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
-      </span>
-    )
-  }
-  if (status === 'degraded') {
-    return <span className="h-2 w-2 rounded-full bg-yellow-400 shrink-0" />
-  }
-  return <span className="h-2 w-2 rounded-full bg-red-500 shrink-0" />
-}
-
-// ─── Agent Row ────────────────────────────────────────────────────────────────
+// ─── Agent row ────────────────────────────────────────────────────────────────
 
 function AgentRow({
   agent,
@@ -78,23 +49,18 @@ function AgentRow({
   return (
     <button
       onClick={onClick}
-      className={`
-        w-full text-left px-3 py-2.5 transition-colors group
-        flex items-center gap-3
-        ${selected
-          ? 'bg-cyan-950/40 border-l-2 border-cyan-400'
-          : 'border-l-2 border-transparent hover:bg-[--color-surface-2]'
-        }
-      `}
+      className={clsx(
+        'relative flex w-full items-center gap-3 px-4 py-2.5 text-left transition-colors',
+        selected ? 'bg-(--color-surface-2)' : 'hover:bg-(--color-surface-2)/60',
+      )}
     >
-      <StatusPulse status={agent.status} />
-      <div className="flex-1 min-w-0">
-        <p className="text-xs font-mono text-[--color-text] truncate leading-tight">
-          {agent.hostname}
-        </p>
-        <p className="text-[10px] font-mono text-[--color-text-dim] mt-0.5 leading-tight">
+      {selected && <span className="absolute inset-y-0 left-0 w-0.5 bg-(--color-accent)" />}
+      <StatusDot status={agent.status} />
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-[13px] font-medium text-(--color-text)">{agent.hostname}</p>
+        <p className="mt-0.5 text-xs text-(--color-text-dim)">
           {agent.is_stale ? (
-            <span className="text-yellow-500">stale · {timeAgo(agent.last_seen)}</span>
+            <span className="text-(--color-yellow)">Stale · {timeAgo(agent.last_seen)}</span>
           ) : (
             timeAgo(agent.last_seen)
           )}
@@ -104,46 +70,29 @@ function AgentRow({
   )
 }
 
-// ─── Snapshot Metric ──────────────────────────────────────────────────────────
-
-function SnapshotMetric({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="flex flex-col gap-0.5">
-      <span className="text-[10px] font-mono uppercase tracking-[0.1em] text-[--color-text-dim]">
-        {label}
-      </span>
-      <span className="text-sm font-mono text-[--color-text] tabular-nums">{value}</span>
-    </div>
-  )
-}
-
-// ─── Collector Status Chip ────────────────────────────────────────────────────
+// ─── Collector status chip ────────────────────────────────────────────────────
 
 function CollectorStatus({ status }: { status: string }) {
   const normalized = (status ?? '').toString().toLowerCase()
-  const map: Record<string, { label: string; cls: string }> = {
-    ok:          { label: 'ok',        cls: 'text-emerald-400 bg-emerald-950/60' },
-    healthy:     { label: 'healthy',   cls: 'text-emerald-400 bg-emerald-950/60' },
-    success:     { label: 'healthy',   cls: 'text-emerald-400 bg-emerald-950/60' },
-    degraded:    { label: 'degraded',  cls: 'text-yellow-400 bg-yellow-950/60' },
-    warning:     { label: 'degraded',  cls: 'text-yellow-400 bg-yellow-950/60' },
-    warn:        { label: 'degraded',  cls: 'text-yellow-400 bg-yellow-950/60' },
-    failed:      { label: 'failed',    cls: 'text-red-400 bg-red-950/60' },
-    failure:     { label: 'failed',    cls: 'text-red-400 bg-red-950/60' },
-    error:       { label: 'error',     cls: 'text-red-400 bg-red-950/60' },
-    offline:     { label: 'offline',   cls: 'text-red-400 bg-red-950/60' },
-    disabled:    { label: 'disabled',  cls: 'text-[--color-text-dim] bg-[--color-surface-2]' },
-    unknown:     { label: 'unknown',   cls: 'text-[--color-text-dim] bg-[--color-surface-2]' },
+  const map: Record<string, { label: string; variant: 'online' | 'warning' | 'error' | 'muted' }> = {
+    ok:       { label: 'Healthy',  variant: 'online' },
+    healthy:  { label: 'Healthy',  variant: 'online' },
+    success:  { label: 'Healthy',  variant: 'online' },
+    degraded: { label: 'Degraded', variant: 'warning' },
+    warning:  { label: 'Degraded', variant: 'warning' },
+    warn:     { label: 'Degraded', variant: 'warning' },
+    failed:   { label: 'Failed',   variant: 'error' },
+    failure:  { label: 'Failed',   variant: 'error' },
+    error:    { label: 'Error',    variant: 'error' },
+    offline:  { label: 'Offline',  variant: 'error' },
+    disabled: { label: 'Disabled', variant: 'muted' },
+    unknown:  { label: 'Unknown',  variant: 'muted' },
   }
-  const { label, cls } = map[normalized] ?? map.unknown
-  return (
-    <span className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-mono uppercase tracking-wide ${cls}`}>
-      {label}
-    </span>
-  )
+  const { label, variant } = map[normalized] ?? map.unknown
+  return <StatusBadge status={label} variant={variant} />
 }
 
-// ─── Agent Health Detail ──────────────────────────────────────────────────────
+// ─── Agent health detail ──────────────────────────────────────────────────────
 
 function AgentHealthDetail({ agentId, hostname }: { agentId: string; hostname: string }) {
   const { data: health, isLoading, error, refetch } = useAgentHealth(agentId)
@@ -153,99 +102,53 @@ function AgentHealthDetail({ agentId, hostname }: { agentId: string; hostname: s
   if (!health) return null
 
   const collectorEntries = Object.entries(health.collectors ?? {})
+  const failing = collectorEntries.filter(([, c]) => c.failure_count > 0).length
 
   return (
     <div className="space-y-4">
-      {/* Agent identity card */}
-      <div className="rounded-lg border border-[--color-border] bg-[--color-surface] overflow-hidden">
-        {/* Header bar */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-[--color-border] bg-[--color-surface-2]/50">
-          <div className="flex items-center gap-2.5">
-            <StatusPulse status={health.status} />
-            <h2 className="text-sm font-mono font-medium text-[--color-text]">{hostname}</h2>
-          </div>
-          <AgentStatusBadge status={health.status} />
-        </div>
+      <Panel
+        title={hostname}
+        icon={<Server />}
+        actions={<AgentStatusBadge status={health.status} />}
+      >
+        <InfoGrid
+          cols={4}
+          items={[
+            { label: 'Last seen', value: timeAgo(health.last_seen) },
+            { label: 'Heartbeat', value: health.is_stale ? <span className="text-(--color-yellow)">Stale</span> : 'Current' },
+            { label: 'Collectors', value: collectorEntries.length },
+            { label: 'Failing collectors', value: failing ? <span className="text-(--color-red)">{failing}</span> : 'None' },
+          ]}
+        />
+      </Panel>
 
-        {/* Meta rows */}
-        <div className="px-4 py-3 grid grid-cols-2 gap-x-6 gap-y-2">
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[--color-text-dim] mb-0.5">
-              Last seen
-            </p>
-            <p className="text-xs font-mono text-[--color-text]">{timeAgo(health.last_seen)}</p>
-          </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.1em] text-[--color-text-dim] mb-0.5">
-              Stale
-            </p>
-            <p className={`text-xs font-mono ${health.is_stale ? 'text-yellow-400' : 'text-[--color-text-dim]'}`}>
-              {health.is_stale ? 'Yes' : 'No'}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Collector table */}
-      <div className="rounded-lg border border-[--color-border] bg-[--color-surface] overflow-hidden">
-        <div className="px-4 py-3 border-b border-[--color-border] bg-[--color-surface-2]/50">
-          <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[--color-text-dim]">
-            Collectors
-          </p>
-        </div>
-
+      <Panel title="Collectors" icon={<HeartPulse />} description="Last run and failure count for each telemetry collector" flush>
         {collectorEntries.length === 0 ? (
-          <div className="px-4 py-8 text-center">
-            <p className="text-xs font-mono text-[--color-text-dim]">No collector data</p>
-            <p className="text-[10px] font-mono text-[--color-text-dim] mt-1 opacity-60">
-              Agent has not reported yet
-            </p>
-            <p className="text-[10px] font-mono text-[--color-text-dim] mt-2">
-              Agent health API must return a collectors map, e.g.
-            </p>
-            <pre className="text-[10px] font-mono text-left inline-block bg-[--color-surface-2] border border-[--color-border] rounded px-2 py-1 mt-1 text-[--color-text-muted]">
-{`"collectors": {
-  "cpu": {
-    "status": "Healthy",
-    "last_run": "2026-06-19T00:00:00Z",
-    "last_success": "2026-06-19T00:00:00Z",
-    "failure_count": 0
-  }
-}`}
-            </pre>
-          </div>
+          <EmptyState
+            icon={<HeartPulse />}
+            message="No collector data yet"
+            detail="This agent has not reported collector health. It will appear here after the next heartbeat."
+          />
         ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-xs font-mono">
+            <table className="atlas-table">
               <thead>
-                <tr className="border-b border-[--color-border]">
-                  {['Collector', 'Status', 'Last run', 'Last success', 'Failures'].map((h) => (
-                    <th
-                      key={h}
-                      className="text-left py-2 px-4 text-[10px] font-mono uppercase tracking-[0.1em] text-[--color-text-dim] font-normal whitespace-nowrap"
-                    >
-                      {h}
-                    </th>
-                  ))}
+                <tr>
+                  <th>Collector</th>
+                  <th>Status</th>
+                  <th>Last run</th>
+                  <th>Last success</th>
+                  <th className="!text-right">Failures</th>
                 </tr>
               </thead>
               <tbody>
-                {collectorEntries.map(([name, ch], i) => (
-                  <tr
-                    key={name}
-                    className={`
-                      border-b border-[--color-border] last:border-0
-                      hover:bg-[--color-surface-2]/60 transition-colors
-                      ${i % 2 === 0 ? '' : 'bg-white/[0.015]'}
-                    `}
-                  >
-                    <td className="py-2.5 px-4 capitalize text-[--color-text] font-medium">{name}</td>
-                    <td className="py-2.5 px-4">
-                      <CollectorStatus status={ch.status} />
-                    </td>
-                    <td className="py-2.5 px-4 text-[--color-text-dim]">{timeAgo(ch.last_run)}</td>
-                    <td className="py-2.5 px-4 text-[--color-text-dim]">{timeAgo(ch.last_success)}</td>
-                    <td className={`py-2.5 px-4 tabular-nums font-semibold ${ch.failure_count > 0 ? 'text-red-400' : 'text-[--color-text-dim]'}`}>
+                {collectorEntries.map(([name, ch]) => (
+                  <tr key={name}>
+                    <td className="font-medium capitalize">{name.replace(/_/g, ' ')}</td>
+                    <td><CollectorStatus status={ch.status} /></td>
+                    <td className="text-(--color-text-muted)">{timeAgo(ch.last_run)}</td>
+                    <td className="text-(--color-text-muted)">{timeAgo(ch.last_success)}</td>
+                    <td className={clsx('text-right font-semibold', ch.failure_count > 0 ? 'text-(--color-red)' : 'text-(--color-text-dim)')}>
                       {ch.failure_count > 0 ? ch.failure_count : '—'}
                     </td>
                   </tr>
@@ -254,12 +157,12 @@ function AgentHealthDetail({ agentId, hostname }: { agentId: string; hostname: s
             </table>
           </div>
         )}
-      </div>
+      </Panel>
     </div>
   )
 }
 
-// ─── Health Page ──────────────────────────────────────────────────────────────
+// ─── Page ─────────────────────────────────────────────────────────────────────
 
 export function HealthPage() {
   const qc = useQueryClient()
@@ -267,22 +170,22 @@ export function HealthPage() {
   const { data: health } = useFleetHealth()
   const { canAccessAgent } = useAuthStore()
   const { data: agentsData } = useAgents()
-  const agents = agentsData?.filter((a) => canAccessAgent(a.agent_id)) ?? []
+  const agents = useMemo(() => agentsData?.filter((a) => canAccessAgent(a.agent_id)) ?? [], [agentsData, canAccessAgent])
   const [selectedId, setSelectedId] = usePersistedState<string | null>('health_agent', null)
 
   const selectedAgent = agents?.find((a) => a.agent_id === selectedId) ?? null
 
   useEffect(() => {
-    if (!agents.length && selectedId) {
-      setSelectedId(null)
+    if (!agents.length) {
+      if (selectedId) setSelectedId(null)
       return
     }
-    if (selectedId && !agents.some((a) => a.agent_id === selectedId)) {
-      setSelectedId(agents[0]?.agent_id ?? null)
+    if (!selectedId || !agents.some((a) => a.agent_id === selectedId)) {
+      setSelectedId(agents[0].agent_id)
     }
   }, [agents, selectedId, setSelectedId])
 
-  const snapshot = health?.latest_snapshot
+  const snapshot = (health?.latest_snapshot ?? {}) as Record<string, unknown>
 
   const handleRefresh = useCallback(() => {
     setRefreshing(true)
@@ -291,105 +194,69 @@ export function HealthPage() {
     setTimeout(() => setRefreshing(false), 800)
   }, [qc])
 
+  const online = health?.agents.online ?? 0
+  const degraded = health?.agents.degraded ?? 0
+  const offline = health?.agents.offline ?? 0
+  const serverOk = (health?.server_status ?? '').toUpperCase() === 'ONLINE'
+
   return (
-    <div className="space-y-5">
-      <style>{`@keyframes health-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+    <>
       <PageHeader
         title="Health"
-        subtitle="Server and agent health status"
+        subtitle="Control plane status and collector health for every agent"
         actions={
-          <Button size="sm" variant="ghost" onClick={handleRefresh}>
-            <span
-              style={{ display: 'inline-block', animation: refreshing ? 'health-spin 0.6s linear' : 'none' }}
-            >⟳</span> Refresh
+          <Button size="sm" variant="secondary" onClick={handleRefresh}>
+            <RefreshCw className={refreshing ? 'atlas-spin' : ''} /> Refresh
           </Button>
         }
       />
 
-      {/* ── Vitals strip ─────────────────────────────────────────────────── */}
-      <div className="rounded-lg border border-[--color-border] bg-[--color-surface] px-4 py-3 flex flex-wrap items-center gap-x-2 gap-y-3">
-        {/* Server status */}
-        <div className="flex flex-col gap-0.5 min-w-[72px]">
-          <span className="text-[10px] font-mono uppercase tracking-[0.12em] text-[--color-text-dim]">Server</span>
-          <span className="text-sm font-mono font-semibold text-emerald-400 flex items-center gap-1.5">
-            <span className="relative flex h-1.5 w-1.5">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60" />
-              <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-emerald-400" />
-            </span>
-            {health?.server_status ?? '—'}
-          </span>
-        </div>
-
-        <VitalsDivider />
-
-        <VitalStat
-          label="Online"
-          value={health?.agents.online ?? '—'}
-          accent="green"
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <StatCard
+          label="Control plane"
+          value={health?.server_status ?? '—'}
+          valueTone={!health ? 'neutral' : serverOk ? 'green' : 'yellow'}
+          icon={<Activity />}
+          tone={serverOk ? 'green' : 'yellow'}
+          hint={typeof snapshot.timestamp === 'string' ? `Snapshot ${timeAgo(snapshot.timestamp)}` : undefined}
         />
-        <VitalStat
+        <StatCard label="Online" value={health ? online : '—'} icon={<Wifi />} tone="green" hint="Reporting normally" />
+        <StatCard
           label="Degraded"
-          value={health?.agents.degraded ?? '—'}
-          accent={health?.agents.degraded ? 'yellow' : 'default'}
+          value={health ? degraded : '—'}
+          valueTone={degraded ? 'yellow' : 'neutral'}
+          icon={<AlertTriangle />}
+          tone={degraded ? 'yellow' : 'neutral'}
+          hint="Partial collector failures"
         />
-        <VitalStat
+        <StatCard
           label="Offline"
-          value={health?.agents.offline ?? '—'}
-          accent={health?.agents.offline ? 'red' : 'default'}
+          value={health ? offline : '—'}
+          valueTone={offline ? 'red' : 'neutral'}
+          icon={<WifiOff />}
+          tone={offline ? 'red' : 'neutral'}
+          hint="No recent heartbeat"
         />
-
-        {/* Snapshot metrics — inline on wider viewports */}
-        {snapshot && Object.keys(snapshot).length > 0 && (
-          <>
-            <VitalsDivider />
-            {typeof snapshot.metrics_rate === 'number' && (
-              <SnapshotMetric
-                label="Metrics/s"
-                value={(snapshot.metrics_rate as number).toFixed(1)}
-              />
-            )}
-            {typeof snapshot.logs_rate === 'number' && (
-              <SnapshotMetric
-                label="Logs/s"
-                value={(snapshot.logs_rate as number).toFixed(1)}
-              />
-            )}
-            {typeof snapshot.db_size_bytes === 'number' && (
-              <SnapshotMetric
-                label="DB size"
-                value={formatBytes(snapshot.db_size_bytes as number)}
-              />
-            )}
-            {typeof snapshot.timestamp === 'string' && (
-              <SnapshotMetric
-                label="Snapshot"
-                value={timeAgo(snapshot.timestamp as string)}
-              />
-            )}
-          </>
-        )}
       </div>
 
-      {/* ── Main split ───────────────────────────────────────────────────── */}
-      <div className="flex gap-4 flex-col lg:flex-row items-start">
+      {Object.keys(snapshot).length > 0 && (
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-xl border border-(--color-border) bg-(--color-border) shadow-(--shadow-card) sm:grid-cols-3">
+          <SnapshotCell icon={<Activity />} label="Metrics ingested" value={typeof snapshot.metrics_rate === 'number' ? `${snapshot.metrics_rate.toFixed(1)} / s` : '—'} />
+          <SnapshotCell icon={<ScrollText />} label="Logs ingested" value={typeof snapshot.logs_rate === 'number' ? `${snapshot.logs_rate.toFixed(1)} / s` : '—'} />
+          <SnapshotCell icon={<Database />} label="Database size" value={typeof snapshot.db_size_bytes === 'number' ? formatBytes(snapshot.db_size_bytes) : '—'} />
+        </div>
+      )}
 
-        {/* Agent sidebar */}
-        <div className="lg:w-64 shrink-0 rounded-lg border border-[--color-border] bg-[--color-surface] overflow-hidden w-full">
-          <div className="px-3 py-2.5 border-b border-[--color-border] bg-[--color-surface-2]/50">
-            <p className="text-[10px] font-mono uppercase tracking-[0.14em] text-[--color-text-dim]">
-              Agents
-              {agents?.length ? (
-                <span className="ml-2 opacity-50">{agents.length}</span>
-              ) : null}
-            </p>
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
+        <section className="w-full overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card) lg:sticky lg:top-20 lg:w-72 lg:shrink-0">
+          <div className="flex items-center justify-between border-b border-(--color-border) px-4 py-3">
+            <h2 className="text-sm font-semibold text-(--color-text)">Agents</h2>
+            <span className="text-xs text-(--color-text-muted)">{agents.length}</span>
           </div>
-
-          {!agents?.length ? (
-            <div className="px-4 py-6 text-center">
-              <p className="text-xs font-mono text-[--color-text-dim]">No agents registered</p>
-            </div>
+          {!agents.length ? (
+            <EmptyState icon={<Server />} message="No agents registered" />
           ) : (
-            <ul className="divide-y divide-[--color-border]">
+            <ul className="max-h-[calc(100vh-260px)] divide-y divide-(--color-border) overflow-y-auto">
               {agents.map((agent) => (
                 <li key={agent.agent_id}>
                   <AgentRow
@@ -401,25 +268,28 @@ export function HealthPage() {
               ))}
             </ul>
           )}
-        </div>
+        </section>
 
-        {/* Detail panel */}
-        <div className="flex-1 min-w-0 w-full">
+        <div className="w-full min-w-0 flex-1">
           {selectedAgent ? (
-            <AgentHealthDetail
-              agentId={selectedAgent.agent_id}
-              hostname={selectedAgent.hostname}
-            />
+            <AgentHealthDetail agentId={selectedAgent.agent_id} hostname={selectedAgent.hostname} />
           ) : (
-            <div className="rounded-lg border border-dashed border-[--color-border] py-16 flex flex-col items-center justify-center gap-2">
-              <p className="text-xs font-mono text-[--color-text-dim]">Select an agent</p>
-              <p className="text-[10px] font-mono text-[--color-text-dim] opacity-50">
-                Collector health and details will appear here
-              </p>
+            <div className="rounded-xl border border-dashed border-(--color-border-strong)">
+              <EmptyState icon={<Clock />} message="Select an agent" detail="Collector health and details will appear here." />
             </div>
           )}
         </div>
       </div>
+    </>
+  )
+}
+
+function SnapshotCell({ icon, label, value }: { icon: React.ReactNode; label: string; value: string }) {
+  return (
+    <div className="flex items-center gap-3 bg-(--color-surface) px-4 py-3">
+      <span className="text-(--color-text-dim) [&_svg]:size-4">{icon}</span>
+      <span className="text-[13px] text-(--color-text-muted)">{label}</span>
+      <span className="ml-auto text-[13px] font-semibold text-(--color-text)">{value}</span>
     </div>
   )
 }

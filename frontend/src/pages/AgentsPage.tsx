@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Activity, ChevronLeft, Clock, PauseCircle, Pencil, RefreshCw, Search, Server } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useAgents, useAgentHealth, useAgentMutations, useMetricConfig, usePersistedState, useLatestMetrics } from '@/hooks'
 import { telemetryApi } from '@/api'
@@ -20,6 +21,10 @@ import {
   Toggle,
   SectionHeader,
   GaugeBar,
+  StatCard,
+  Segmented,
+  IconButton,
+  CopyButton,
 } from '@/components/common'
 import { timeAgo, formatTimestamp, validateHostname, formatUptime, formatBytes } from '@/utils'
 import type { Agent, MetricConfig, SystemInventoryData, KernelData, GpuData } from '@/types'
@@ -73,7 +78,10 @@ export function AgentsPage() {
     return matchesSearch && matchesStatus
   })
 
-  const selected = scopedAgents.find((a) => a.agent_id === selectedId) ?? null
+  // On wide screens, show the first agent so the detail pane is never empty.
+  const [isWide] = useState(() => typeof window !== 'undefined' && window.matchMedia?.('(min-width: 1024px)').matches)
+  const effectiveId = selectedId ?? (isWide ? filtered[0]?.agent_id ?? null : null)
+  const selected = scopedAgents.find((a) => a.agent_id === effectiveId) ?? null
 
   const handleDelete = (agentId: string) => {
     setConfirm(null)
@@ -100,14 +108,7 @@ export function AgentsPage() {
   }
 
   return (
-    <div
-      className="rounded-2xl border border-[--color-border] bg-[--color-surface] p-3 sm:p-4 space-y-4 shadow-sm"
-      style={{
-        backgroundImage:
-          'linear-gradient(to right, rgba(255,255,255,0.04) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,0.04) 1px, transparent 1px)',
-        backgroundSize: '26px 26px',
-      }}
-    >
+    <>
       <PageHeader
         title="Agents"
         subtitle={
@@ -116,17 +117,18 @@ export function AgentsPage() {
             : 'No agents registered'
         }
         actions={
-          <Button size="sm" variant="ghost" onClick={() => refetch()}>
+          <Button size="sm" variant="secondary" onClick={() => refetch()}>
+            <RefreshCw />
             Refresh
           </Button>
         }
       />
 
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-        <OverviewTile label="Registered" value={counts.total} hint="All agents" />
-        <OverviewTile label="Active" value={counts.active} hint="Heartbeat received" />
-        <OverviewTile label="Stale" value={counts.stale} hint="Missing heartbeat" />
-        <OverviewTile label="Disabled" value={counts.inactive} hint="Manually paused" />
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <StatCard label="Registered" value={counts.total} hint="All agents in your scope" icon={<Server />} tone="accent" />
+        <StatCard label="Active" value={counts.active} hint="Enabled and reporting" icon={<Activity />} tone="green" />
+        <StatCard label="Stale" value={counts.stale} hint="Missing recent heartbeat" icon={<Clock />} tone={counts.stale ? 'yellow' : 'neutral'} valueTone={counts.stale ? 'yellow' : 'neutral'} />
+        <StatCard label="Disabled" value={counts.inactive} hint="Manually paused" icon={<PauseCircle />} tone="neutral" />
       </div>
 
       {confirm?.type === 'delete' && (
@@ -151,66 +153,60 @@ export function AgentsPage() {
         />
       )}
 
-      <div className="flex gap-4 flex-col lg:flex-row">
+      <div className="flex flex-col items-start gap-4 lg:flex-row">
         {/* List */}
-        <div className={`lg:w-80 shrink-0 ${selectedId ? 'hidden lg:block' : ''}`}>
-          <div className="mb-3 space-y-2">
-            <Input
-              placeholder="Search by hostname, ID, or tag..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
-              {STATUS_FILTERS.map(({ key, label }) => (
-                <button
-                  key={key}
-                  onClick={() => setStatusFilter(key)}
-                  className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-mono font-medium transition-colors ${
-                    statusFilter === key
-                      ? 'bg-[--color-surface-2] text-[--color-text] ring-1 ring-inset ring-[--color-border]'
-                      : 'text-[--color-text-muted] hover:bg-[--color-surface-2] hover:text-[--color-text]'
-                  }`}
-                >
-                  {label}
-                  {key !== 'all' && counts[key] > 0 && (
-                    <span className="ml-1 tabular-nums opacity-70">{counts[key]}</span>
-                  )}
-                </button>
-              ))}
+        <section
+          className={`w-full shrink-0 overflow-hidden rounded-xl border border-(--color-border) bg-(--color-surface) shadow-(--shadow-card) lg:sticky lg:top-20 lg:w-80 ${selectedId ? 'hidden lg:block' : ''}`}
+        >
+          <div className="space-y-2.5 border-b border-(--color-border) p-3">
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-(--color-text-dim)" />
+              <Input
+                placeholder="Search hostname, ID or tag"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+                aria-label="Search agents"
+              />
             </div>
+            <Segmented
+              size="sm"
+              ariaLabel="Filter agents"
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={STATUS_FILTERS.map(({ key, label }) => ({ value: key, label, count: key === 'all' ? counts.total : counts[key] }))}
+            />
           </div>
 
-          <Card padding={false} className="overflow-hidden">
-            {isLoading ? (
-              <LoadingState />
-            ) : error ? (
-              <ErrorState error="Failed to load agents" onRetry={refetch} />
-            ) : !filtered?.length ? (
-              <EmptyState message={search || statusFilter !== 'all' ? 'No agents match these filters' : 'No agents registered yet'} />
-            ) : (
-              <ul className="divide-y divide-[--color-border] max-h-[calc(100vh-260px)] overflow-y-auto">
-                {filtered.map((agent) => (
-                  <li key={agent.agent_id}>
-                    <AgentListItem
-                      agent={agent}
-                      active={selectedId === agent.agent_id}
-                      onSelect={() => setSelectedId(agent.agent_id)}
-                    />
-                  </li>
-                ))}
-              </ul>
-            )}
-          </Card>
-        </div>
+          {isLoading ? (
+            <LoadingState />
+          ) : error ? (
+            <div className="p-3"><ErrorState error="Failed to load agents" onRetry={refetch} /></div>
+          ) : !filtered?.length ? (
+            <EmptyState icon={<Server />} message={search || statusFilter !== 'all' ? 'No matching agents' : 'No agents registered yet'} detail={search || statusFilter !== 'all' ? 'Try a different search or filter.' : undefined} />
+          ) : (
+            <ul className="max-h-[calc(100vh-330px)] divide-y divide-(--color-border) overflow-y-auto">
+              {filtered.map((agent) => (
+                <li key={agent.agent_id}>
+                  <AgentListItem
+                    agent={agent}
+                    active={effectiveId === agent.agent_id}
+                    onSelect={() => setSelectedId(agent.agent_id)}
+                  />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
 
         {/* Detail */}
-        <div className="flex-1 min-w-0 pt-20">
+        <div className="w-full min-w-0 flex-1">
           {selectedId && (
             <button
               onClick={() => setSelectedId(null)}
-              className="lg:hidden mb-3 flex items-center gap-1 text-xs font-mono text-[--color-text-muted] hover:text-[--color-text] transition-colors"
+              className="mb-3 flex items-center gap-1 text-[13px] text-(--color-text-muted) transition-colors hover:text-(--color-text) lg:hidden"
             >
-              ← Back to agents
+              <ChevronLeft className="size-4" /> All agents
             </button>
           )}
           {selected ? (
@@ -225,13 +221,13 @@ export function AgentsPage() {
               renameLoading={renameAgent.isPending}
             />
           ) : (
-            <Card>
-              <EmptyState message="Select an agent from the list to view its details" />
+            <Card className="hidden lg:block">
+              <EmptyState icon={<Server />} message="Select an agent" detail="Choose an agent from the list to see its details, collectors and inventory." />
             </Card>
           )}
         </div>
       </div>
-    </div>
+    </>
   )
 }
 
@@ -251,22 +247,22 @@ function AgentListItem({
     <button
       onClick={onSelect}
       className={`w-full text-left px-3.5 py-3 transition-colors relative ${
-        active ? 'bg-[--color-surface-2]' : 'hover:bg-[--color-surface-2]/60'
+        active ? 'bg-(--color-surface-2)' : 'hover:bg-(--color-surface-2)/60'
       }`}
     >
-      {active && <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-blue-500" />}
+      {active && <span className="absolute left-0 top-0 bottom-0 w-0.5 bg-(--color-accent)" />}
       <div className="flex items-center justify-between gap-2">
-        <span className="text-[13px] font-mono text-[--color-text] truncate font-medium">{agent.hostname}</span>
+        <span className="text-[13px] text-(--color-text) truncate font-medium">{agent.hostname}</span>
         <AgentStatusBadge status={agent.status} />
       </div>
-      <p className="text-[11px] font-mono text-[--color-text-muted] mt-1">
+      <p className="text-[11px] text-(--color-text-muted) mt-1">
         {agent.architecture} · v{agent.version}
       </p>
       <div className="flex items-center justify-between gap-2 mt-1.5">
-        <span className="text-[11px] font-mono text-[--color-text-dim]">{timeAgo(agent.last_seen)}</span>
+        <span className="text-[11px] text-(--color-text-dim)">{timeAgo(agent.last_seen)}</span>
         {agent.is_stale && (
-          <span className="text-[10px] font-mono uppercase tracking-wide text-yellow-500/90 bg-yellow-500/10 rounded px-1.5 py-0.5">
-            no heartbeat
+          <span className="text-xs text-(--color-yellow) bg-(--color-yellow-dim) rounded px-1.5 py-0.5">
+            No heartbeat
           </span>
         )}
       </div>
@@ -280,31 +276,18 @@ function AgentListItem({
   )
 }
 
-function OverviewTile({ label, value, hint }: { label: string; value: number; hint?: string }) {
-  return (
-    <div className="relative overflow-hidden rounded-lg border border-[--color-border] bg-[--color-surface-2] px-3.5 py-3 shadow-sm">
-      <div className="absolute inset-0 pointer-events-none bg-gradient-to-br from-white/6 via-white/3 to-transparent" />
-      <div className="relative">
-        <p className="text-[10px] font-mono uppercase tracking-[0.08em] text-[--color-text-muted]">{label}</p>
-        <p className="text-lg font-mono font-semibold text-[--color-text] leading-tight">{value}</p>
-        {hint && <p className="text-[11px] font-mono text-[--color-text-dim] mt-0.5">{hint}</p>}
-      </div>
-    </div>
-  )
-}
-
 function Stat({ label, value, title }: { label: string; value: string; title?: string }) {
   return (
-    <div className="px-3.5 py-3" title={title}>
-      <p className="text-[10px] font-mono uppercase tracking-[0.08em] text-[--color-text-dim] mb-1">{label}</p>
-      <p className="text-[13px] font-mono text-[--color-text] truncate">{value}</p>
+    <div className="px-4 py-3" title={title}>
+      <p className="mb-0.5 text-xs text-(--color-text-muted)">{label}</p>
+      <p className="truncate text-[13px] font-medium text-(--color-text)">{value}</p>
     </div>
   )
 }
 
 function SubLabel({ children }: { children: React.ReactNode }) {
   return (
-    <p className="text-[10px] font-mono uppercase tracking-[0.08em] text-[--color-text-muted] mb-1.5">{children}</p>
+    <p className="mb-2 text-xs font-medium text-(--color-text-muted)">{children}</p>
   )
 }
 
@@ -330,7 +313,6 @@ function AgentDetail({
   const [renameMode, setRenameMode] = useState(false)
   const [newHostname, setNewHostname] = useState(agent.hostname)
   const [hostnameErr, setHostnameErr] = useState('')
-  const [copied, setCopied] = useState(false)
 
   const { data: health } = useAgentHealth(agent.agent_id)
   const { data: config } = useMetricConfig(agent.agent_id)
@@ -346,16 +328,6 @@ function AgentDetail({
     setHostnameErr('')
     onRename(newHostname)
     setRenameMode(false)
-  }
-
-  const handleCopyId = async () => {
-    try {
-      await navigator.clipboard.writeText(agent.agent_id)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-    } catch {
-      // clipboard unavailable — ignore silently
-    }
   }
 
   return (
@@ -382,36 +354,28 @@ function AgentDetail({
               </div>
             ) : (
               <div className="flex items-center gap-2">
-                <h2 className="text-base font-mono font-semibold text-[--color-text] truncate">{agent.hostname}</h2>
+                <h2 className="truncate text-lg font-semibold text-(--color-text)">{agent.hostname}</h2>
                 {canControl && (
-                  <button
-                    onClick={() => { setNewHostname(agent.hostname); setRenameMode(true) }}
-                    className="text-xs text-[--color-text-dim] hover:text-[--color-text-muted] font-mono transition-colors"
-                  >
-                    rename
-                  </button>
+                  <IconButton size="sm" aria-label="Rename agent" title="Rename" onClick={() => { setNewHostname(agent.hostname); setRenameMode(true) }}>
+                    <Pencil />
+                  </IconButton>
                 )}
               </div>
             )}
             <div className="flex items-center gap-1.5 mt-1">
-              <p className="text-xs text-[--color-text-muted] font-mono break-all">{agent.agent_id}</p>
-              <button
-                onClick={handleCopyId}
-                className="text-[10px] font-mono uppercase tracking-wide text-[--color-text-dim] hover:text-[--color-text-muted] transition-colors shrink-0"
-              >
-                {copied ? 'copied' : 'copy'}
-              </button>
+              <p className="break-all font-mono text-xs text-(--color-text-muted)">{agent.agent_id}</p>
+              <CopyButton text={agent.agent_id} size="xs" label="Copy agent ID" />
             </div>
           </div>
           <AgentStatusBadge status={agent.status} />
         </div>
 
         {canControl && (
-          <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-[--color-border]">
+          <div className="flex items-center justify-between gap-3 mt-4 pt-3 border-t border-(--color-border)">
               <div className="flex items-center gap-2">
               <Toggle checked={agent.is_active} onChange={(v) => (v ? onEnable() : onDisable())} />
-              <span className="text-xs font-mono text-[--color-text-muted]">
-                {agent.is_active ? 'Enabled' : 'Disabled'}
+              <span className="text-[13px] text-(--color-text-muted)">
+                {agent.is_active ? 'Agent enabled' : 'Agent disabled'}
               </span>
             </div>
             <div className="flex items-center gap-2">
@@ -428,7 +392,7 @@ function AgentDetail({
 
       {/* Quick stats */}
       <Card padding={false}>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-y sm:divide-y-0 divide-[--color-border]">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 divide-x divide-y sm:divide-y-0 divide-(--color-border)">
           <Stat label="OS" value={agent.os} />
           <Stat label="Architecture" value={agent.architecture} />
           <Stat label="Version" value={agent.version} />
@@ -437,8 +401,8 @@ function AgentDetail({
           <Stat label="Status" value={agent.is_stale ? 'Stale' : 'Healthy'} />
         </div>
         {agent.tags.length > 0 && (
-          <div className="flex flex-wrap items-center gap-1.5 px-3.5 py-3 border-t border-[--color-border]">
-            <span className="text-[10px] font-mono uppercase tracking-[0.08em] text-[--color-text-dim]">Tags</span>
+          <div className="flex flex-wrap items-center gap-1.5 px-3.5 py-3 border-t border-(--color-border)">
+            <span className="text-xs text-(--color-text-dim)">Tags</span>
             {agent.tags.map((t) => <Tag key={t}>{t}</Tag>)}
           </div>
         )}
@@ -450,36 +414,36 @@ function AgentDetail({
         <Card>
           <SectionHeader title="GPU" />
           {gpuData.collector_disabled ? (
-            <p className="text-xs font-mono text-[--color-text-dim]">Collector disabled</p>
+            <p className="text-xs text-(--color-text-dim)">Collector disabled</p>
           ) : gpuData.gpus.length === 0 ? (
-            <p className="text-xs font-mono text-[--color-text-dim]">No GPUs detected</p>
+            <p className="text-xs text-(--color-text-dim)">No GPUs detected</p>
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {gpuData.gpus.map((gpu) => {
                 const memTotalBytes = gpu.memory_total_mb * 1024 * 1024
                 const memUsedBytes = gpu.memory_used_mb * 1024 * 1024
                 return (
-                  <div key={gpu.uuid} className="rounded border border-[--color-border] bg-[--color-surface-2] p-3 space-y-2">
+                  <div key={gpu.uuid} className="rounded border border-(--color-border) bg-(--color-surface-2) p-3 space-y-2">
                     <div className="flex items-center justify-between gap-2">
                       <div className="min-w-0">
-                        <p className="text-xs font-mono text-[--color-text] truncate">{gpu.name || `GPU ${gpu.index}`}</p>
-                        <p className="text-[10px] font-mono text-[--color-text-dim] truncate">{gpu.pci_bus || `idx ${gpu.index}`}</p>
+                        <p className="text-xs text-(--color-text) truncate">{gpu.name || `GPU ${gpu.index}`}</p>
+                        <p className="text-[11px] text-(--color-text-dim) truncate">{gpu.pci_bus || `idx ${gpu.index}`}</p>
                       </div>
-                      <span className="text-[11px] font-mono text-[--color-text-muted]">{gpu.uuid.slice(0, 8)}</span>
+                      <span className="text-[11px] text-(--color-text-muted)">{gpu.uuid.slice(0, 8)}</span>
                     </div>
 
                     <GaugeBar label="Utilization" value={gpu.utilization_pct} />
                     <GaugeBar label="Memory" value={gpu.memory_utilization_pct} />
 
-                    <div className="grid grid-cols-2 gap-x-2 text-[11px] font-mono text-[--color-text-dim]">
+                    <div className="grid grid-cols-2 gap-x-2 text-[11px] text-(--color-text-dim)">
                       <span>Temp</span>
-                      <span className="text-right text-[--color-text]">{gpu.temperature_c.toFixed(0)}°C</span>
+                      <span className="text-right text-(--color-text)">{gpu.temperature_c.toFixed(0)}°C</span>
                       <span>Memory</span>
-                      <span className="text-right text-[--color-text]">{formatBytes(memUsedBytes)} / {formatBytes(memTotalBytes)}</span>
+                      <span className="text-right text-(--color-text)">{formatBytes(memUsedBytes)} / {formatBytes(memTotalBytes)}</span>
                       {gpu.power_draw_w != null && (
                         <>
                           <span>Power</span>
-                          <span className="text-right text-[--color-text]">
+                          <span className="text-right text-(--color-text)">
                             {gpu.power_draw_w.toFixed(0)}W{gpu.power_limit_w ? ` / ${gpu.power_limit_w.toFixed(0)}W` : ''}
                           </span>
                         </>
@@ -500,33 +464,33 @@ function AgentDetail({
       {/* Collector health */}
       {health && Object.keys(health.collectors).length > 0 && (
         <Card>
-          <SectionHeader title="Collector Health" />
-          <div className="overflow-x-auto -mx-1">
-            <table className="w-full text-xs font-mono border-separate border-spacing-0">
+          <SectionHeader title="Collector health" description="Status of each telemetry collector on this agent" />
+          <div className="-mx-4 -mb-4 overflow-x-auto border-t border-(--color-border) sm:-mx-5 sm:-mb-5">
+            <table className="atlas-table">
               <thead>
                 <tr>
-                  <th className="text-left py-2 px-1 text-[--color-text-dim] font-normal uppercase tracking-wide text-[10px]">Collector</th>
-                  <th className="text-left py-2 px-1 text-[--color-text-dim] font-normal uppercase tracking-wide text-[10px]">Status</th>
-                  <th className="text-left py-2 px-1 text-[--color-text-dim] font-normal uppercase tracking-wide text-[10px]">Last Run</th>
-                  <th className="text-right py-2 px-1 text-[--color-text-dim] font-normal uppercase tracking-wide text-[10px]">Failures</th>
+                  <th>Collector</th>
+                  <th>Status</th>
+                  <th>Last Run</th>
+                  <th className="!text-right">Failures</th>
                 </tr>
               </thead>
               <tbody>
-                {Object.entries(health.collectors).map(([name, ch], i) => (
-                  <tr key={name} className={i % 2 === 1 ? 'bg-[--color-surface-2]/40' : ''}>
-                    <td className="py-2 px-1 capitalize text-[--color-text] rounded-l">{name}</td>
-                    <td className="py-2 px-1">
+                {Object.entries(health.collectors).map(([name, ch]) => (
+                  <tr key={name}>
+                    <td className="capitalize text-(--color-text)">{name}</td>
+                    <td>
                       <CollectorStatusBadge status={ch.status} />
                     </td>
-                    <td className="py-2 px-1 text-[--color-text-muted]" title={ch.last_run ? formatTimestamp(ch.last_run) : '—'}>
+                    <td className="text-(--color-text-muted)" title={ch.last_run ? formatTimestamp(ch.last_run) : '—'}>
                       {ch.last_run ? timeAgo(ch.last_run) : 'never'}
                     </td>
-                    <td className="py-2 px-1 rounded-r">
+                    <td>
                       <span
                         className={`block text-right tabular-nums ${
                           ch.failure_count > 0
-                            ? 'text-red-400 font-medium'
-                            : 'text-[--color-text-dim]'
+                            ? 'text-(--color-red) font-medium'
+                            : 'text-(--color-text-dim)'
                         }`}
                       >
                         {ch.failure_count}
@@ -568,7 +532,7 @@ function SystemInventorySection({
 
   return (
     <Card>
-      <SectionHeader title="System Inventory" />
+      <SectionHeader title="System inventory" />
 
       <div>
         <SubLabel>Hardware</SubLabel>
@@ -588,8 +552,8 @@ function SystemInventorySection({
         </div>
       </div>
 
-      <div className="mt-4 pt-4 border-t border-[--color-border]">
-        <SubLabel>Runtime &amp; Shell</SubLabel>
+      <div className="mt-4 pt-4 border-t border-(--color-border)">
+        <SubLabel>Runtime &amp; shell</SubLabel>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6">
           <KvRow label="Shell" value={systemInventory.shell ?? '—'} />
           <KvRow label="Node" value={String(systemInventory.runtimes?.node ?? '—')} />
@@ -600,11 +564,11 @@ function SystemInventorySection({
       </div>
 
       {Boolean(hasAccounts) && (
-        <div className="mt-4 pt-4 border-t border-[--color-border] grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="mt-4 pt-4 border-t border-(--color-border) grid grid-cols-1 sm:grid-cols-2 gap-4">
           {systemInventory.users?.length ? (
             <div>
               <SubLabel>Users ({systemInventory.users.length})</SubLabel>
-              <div className="rounded-md bg-[--color-surface-2]/60 px-2.5 py-2 max-h-32 overflow-y-auto space-y-0.5 text-[11px] font-mono text-[--color-text]">
+              <div className="rounded-md bg-(--color-surface-2)/60 px-2.5 py-2 max-h-32 overflow-y-auto space-y-0.5 text-[11px] text-(--color-text)">
                 {systemInventory.users.slice(0, 12).map((u) => <div key={u}>{u}</div>)}
               </div>
             </div>
@@ -612,7 +576,7 @@ function SystemInventorySection({
           {systemInventory.groups?.length ? (
             <div>
               <SubLabel>Groups ({systemInventory.groups.length})</SubLabel>
-              <div className="rounded-md bg-[--color-surface-2]/60 px-2.5 py-2 max-h-32 overflow-y-auto space-y-0.5 text-[11px] font-mono text-[--color-text]">
+              <div className="rounded-md bg-(--color-surface-2)/60 px-2.5 py-2 max-h-32 overflow-y-auto space-y-0.5 text-[11px] text-(--color-text)">
                 {systemInventory.groups.slice(0, 12).map((g) => <div key={g}>{g}</div>)}
               </div>
             </div>
@@ -621,10 +585,10 @@ function SystemInventorySection({
       )}
 
       {(hasWifi || hasBluetooth) && (
-        <div className="mt-4 pt-4 border-t border-[--color-border] grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="mt-4 pt-4 border-t border-(--color-border) grid grid-cols-1 sm:grid-cols-2 gap-4">
           {hasWifi && (
             <div>
-              <SubLabel>Wi-Fi Profiles</SubLabel>
+              <SubLabel>Wi-Fi profiles</SubLabel>
               <div className="flex flex-wrap gap-1">
                 {systemInventory.network_profiles!.profiles!.slice(0, 12).map((p) => <Tag key={p}>{p}</Tag>)}
               </div>
@@ -633,7 +597,7 @@ function SystemInventorySection({
           {hasBluetooth && (
             <div>
               <SubLabel>Bluetooth</SubLabel>
-              <div className="space-y-0.5 text-[11px] font-mono text-[--color-text]">
+              <div className="space-y-0.5 text-[11px] text-(--color-text)">
                 {systemInventory.bluetooth!.paired!.slice(0, 8).map((b) => <div key={b}>{b}</div>)}
               </div>
             </div>
@@ -646,7 +610,7 @@ function SystemInventorySection({
 
 const COLLECTOR_GROUPS: Array<{ title: string; items: Array<{ key: keyof MetricConfig; label: string }> }> = [
   {
-    title: 'Core Metrics',
+    title: 'Core metrics',
     items: [
       { key: 'cpu_enabled', label: 'CPU' },
       { key: 'ram_enabled', label: 'RAM' },
@@ -662,7 +626,7 @@ const COLLECTOR_GROUPS: Array<{ title: string; items: Array<{ key: keyof MetricC
       { key: 'systemd_enabled', label: 'Systemd' },
       { key: 'docker_enabled', label: 'Docker' },
       { key: 'kubernetes_enabled', label: 'Kubernetes' },
-      { key: 'system_inventory_enabled', label: 'System Inventory' },
+      { key: 'system_inventory_enabled', label: 'System inventory' },
     ],
   },
   {
@@ -697,7 +661,7 @@ function MetricConfigPanel({
 
   return (
     <Card>
-      <SectionHeader title="Collectors" />
+      <SectionHeader title="Collectors" description="Choose which telemetry this agent sends" />
       <div className="space-y-4">
         {COLLECTOR_GROUPS.map((group) => (
           <div key={group.title}>
@@ -706,9 +670,9 @@ function MetricConfigPanel({
               {group.items.map(({ key, label }) => (
                 <div
                   key={key}
-                  className="flex items-center justify-between rounded-md px-2.5 py-1.5 bg-[--color-surface-2]/50"
+                  className="flex items-center justify-between rounded-lg border border-(--color-border) px-3 py-2"
                 >
-                  <span className="text-xs font-mono text-[--color-text-muted]">{label}</span>
+                  <span className="text-[13px] text-(--color-text)">{label}</span>
                   <Toggle
                     checked={config[key] as boolean}
                     onChange={(v) => toggleCollector(key, v)}
@@ -720,7 +684,7 @@ function MetricConfigPanel({
           </div>
         ))}
 
-        <div className="grid grid-cols-2 gap-4 pt-3 border-t border-[--color-border]">
+        <div className="grid grid-cols-2 gap-4 pt-3 border-t border-(--color-border)">
           <KvRow label="Interval" value={`${config.interval_seconds}s`} />
           <KvRow label="Retention" value={`${config.retention_days}d`} />
         </div>

@@ -7,44 +7,44 @@ function NodeSummary({ nodes }: { nodes: KubeNode[] }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-green-950/40 border-green-900 text-green-400">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-green-dim) border-(--color-green)/35 text-(--color-green)">
           {ready} ready
         </span>
         {ready < nodes.length && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-red-950/40 border-red-900 text-red-400">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-red-dim) border-(--color-red)/35 text-(--color-red)">
             {nodes.length - ready} not ready
           </span>
         )}
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-[--color-surface-2] border-[--color-border] text-[--color-text-muted]">
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-surface-2) border-(--color-border) text-(--color-text-muted)">
           {nodes.length} total
         </span>
       </div>
       {nodes.length > 0 && (
         <div className="overflow-x-auto">
-          <table className="w-full text-xs font-mono">
+          <table className="atlas-table">
             <thead>
-              <tr className="border-b border-[--color-border]">
-                <th className="text-left py-1 pr-2 text-[--color-text-muted] font-normal">Name</th>
-                <th className="text-left py-1 pr-2 text-[--color-text-muted] font-normal">Ready</th>
-                <th className="text-right py-1 pr-2 text-[--color-text-muted] font-normal">CPU</th>
-                <th className="text-right py-1 pr-2 text-[--color-text-muted] font-normal">Mem</th>
-                <th className="text-right py-1 text-[--color-text-muted] font-normal">Version</th>
+              <tr>
+                <th>Name</th>
+                <th>Ready</th>
+                <th className="text-right">CPU</th>
+                <th className="text-right">Mem</th>
+                <th className="text-right">Version</th>
               </tr>
             </thead>
             <tbody>
               {nodes.map((n) => (
-                <tr key={n.name} className="border-b border-[--color-border] hover:bg-[--color-surface-2] transition-colors">
-                  <td className="py-1 pr-2 text-[--color-text] truncate max-w-[140px]" title={n.name}>{n.name}</td>
-                  <td className="py-1 pr-2">
-                    <span className={n.ready ? 'text-green-400' : 'text-red-400'}>{n.ready ? 'Yes' : 'No'}</span>
+                <tr key={n.name} className="border-b border-(--color-border) hover:bg-(--color-surface-2) transition-colors">
+                  <td className="pr-2 text-(--color-text) truncate max-w-[140px]" title={n.name}>{n.name}</td>
+                  <td className="pr-2">
+                    <span className={n.ready ? 'text-(--color-green)' : 'text-(--color-red)'}>{n.ready ? 'Yes' : 'No'}</span>
                   </td>
-                  <td className="py-1 pr-2 text-right tabular-nums text-[--color-text]">
+                  <td className="pr-2 text-right tabular-nums text-(--color-text)">
                     {n.metrics ? `${n.metrics.cpu_percent != null ? n.metrics.cpu_percent.toFixed(1) + '%' : n.metrics.cpu_cores.toFixed(2) + 'c'}` : '--'}
                   </td>
-                  <td className="py-1 pr-2 text-right tabular-nums text-[--color-text]">
+                  <td className="pr-2 text-right tabular-nums text-(--color-text)">
                     {n.metrics ? formatBytes(n.metrics.memory_bytes) : '--'}
                   </td>
-                  <td className="py-1 text-right text-[--color-text-dim]">{n.kubelet_version}</td>
+                  <td className="text-right text-(--color-text-dim)">{n.kubelet_version}</td>
                 </tr>
               ))}
             </tbody>
@@ -73,42 +73,42 @@ function PodSummary({
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-green-950/40 border-green-900 text-green-400">{running_pods} running</span>
-        {pending_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-yellow-950/40 border-yellow-900 text-yellow-400">{pending_pods} pending</span>}
-        {failed_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-red-950/40 border-red-900 text-red-400">{failed_pods} failed</span>}
-        {crashloopbackoff_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-red-950/40 border-red-900 text-red-400 animate-pulse">{crashloopbackoff_pods} crashloop</span>}
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-[--color-surface-2] border-[--color-border] text-[--color-text-muted]">{pod_count} total</span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-green-dim) border-(--color-green)/35 text-(--color-green)">{running_pods} running</span>
+        {pending_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-yellow-dim) border-(--color-yellow)/35 text-(--color-yellow)">{pending_pods} pending</span>}
+        {failed_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-red-dim) border-(--color-red)/35 text-(--color-red)">{failed_pods} failed</span>}
+        {crashloopbackoff_pods > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-red-dim) border-(--color-red)/35 text-(--color-red) animate-pulse">{crashloopbackoff_pods} crashloop</span>}
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-surface-2) border-(--color-border) text-(--color-text-muted)">{pod_count} total</span>
       </div>
       {pods.length > 0 && (
         <div className="overflow-x-auto max-h-48 overflow-y-auto">
-          <table className="w-full text-xs font-mono">
+          <table className="atlas-table">
             <thead>
-              <tr className="border-b border-[--color-border]">
-                <th className="text-left py-1 pr-2 text-[--color-text-muted] font-normal">Name</th>
-                <th className="text-left py-1 pr-2 text-[--color-text-muted] font-normal">NS</th>
-                <th className="text-left py-1 pr-2 text-[--color-text-muted] font-normal">Phase</th>
-                <th className="text-right py-1 pr-2 text-[--color-text-muted] font-normal">CPU</th>
-                <th className="text-right py-1 text-[--color-text-muted] font-normal">Mem</th>
+              <tr>
+                <th>Name</th>
+                <th>NS</th>
+                <th>Phase</th>
+                <th className="text-right">CPU</th>
+                <th className="text-right">Mem</th>
               </tr>
             </thead>
             <tbody>
               {pods.map((p) => (
-                <tr key={`${p.namespace}/${p.name}`} className="border-b border-[--color-border] hover:bg-[--color-surface-2] transition-colors">
-                  <td className="py-1 pr-2 text-[--color-text] truncate max-w-[120px]" title={p.name}>{p.name}</td>
-                  <td className="py-1 pr-2 text-[--color-text-dim]">{p.namespace}</td>
-                  <td className="py-1 pr-2">
+                <tr key={`${p.namespace}/${p.name}`} className="border-b border-(--color-border) hover:bg-(--color-surface-2) transition-colors">
+                  <td className="pr-2 text-(--color-text) truncate max-w-[120px]" title={p.name}>{p.name}</td>
+                  <td className="pr-2 text-(--color-text-dim)">{p.namespace}</td>
+                  <td className="pr-2">
                     <span className={{
-                      Running: 'text-green-400',
-                      Pending: 'text-yellow-400',
-                      Failed: 'text-red-400',
-                      Succeeded: 'text-blue-400',
-                      Unknown: 'text-[--color-text-dim]',
-                    }[p.phase] ?? 'text-[--color-text-dim]'}>{p.phase}</span>
+                      Running: 'text-(--color-green)',
+                      Pending: 'text-(--color-yellow)',
+                      Failed: 'text-(--color-red)',
+                      Succeeded: 'text-(--color-blue)',
+                      Unknown: 'text-(--color-text-dim)',
+                    }[p.phase] ?? 'text-(--color-text-dim)'}>{p.phase}</span>
                   </td>
-                  <td className="py-1 pr-2 text-right tabular-nums text-[--color-text]">
+                  <td className="pr-2 text-right tabular-nums text-(--color-text)">
                     {p.metrics ? `${p.metrics.cpu_percent != null ? p.metrics.cpu_percent.toFixed(1) + '%' : p.metrics.cpu_cores.toFixed(2) + 'c'}` : '--'}
                   </td>
-                  <td className="py-1 text-right tabular-nums text-[--color-text]">
+                  <td className="text-right tabular-nums text-(--color-text)">
                     {p.metrics ? formatBytes(p.metrics.memory_bytes) : '--'}
                   </td>
                 </tr>
@@ -126,15 +126,15 @@ function WorkloadSummary({ deployments }: { deployments: KubeDeployment[] }) {
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-1.5">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-[--color-surface-2] border-[--color-border] text-[--color-text-muted]">{deployments.length} deployments</span>
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-surface-2) border-(--color-border) text-(--color-text-muted)">{deployments.length} deployments</span>
         {degraded.length > 0 && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-red-950/40 border-red-900 text-red-400">{degraded.length} degraded</span>
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-red-dim) border-(--color-red)/35 text-(--color-red)">{degraded.length} degraded</span>
         )}
       </div>
       {degraded.length > 0 && (
         <div className="space-y-1">
           {degraded.map((d) => (
-            <div key={`${d.namespace}/${d.name}`} className="text-xs font-mono text-red-400 bg-red-950/20 rounded px-2 py-1 border border-red-900/50">
+            <div key={`${d.namespace}/${d.name}`} className="text-xs text-(--color-red) bg-(--color-red-dim) rounded px-2 py-1 border border-(--color-red)/35">
               <span className="font-medium">{d.namespace}/{d.name}</span> — {d.ready_replicas}/{d.replicas} ready, {d.unavailable_replicas} unavailable
             </div>
           ))}
@@ -150,13 +150,13 @@ function PvcSummary({ pvcs }: { pvcs: KubePVC[] }) {
   return (
     <div className="space-y-1">
       <div className="flex flex-wrap gap-1.5">
-        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-green-950/40 border-green-900 text-green-400">{bound} bound</span>
-        {unbound > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs font-mono border bg-yellow-950/40 border-yellow-900 text-yellow-400">{unbound} unbound</span>}
+        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-green-dim) border-(--color-green)/35 text-(--color-green)">{bound} bound</span>
+        {unbound > 0 && <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded text-xs border bg-(--color-yellow-dim) border-(--color-yellow)/35 text-(--color-yellow)">{unbound} unbound</span>}
       </div>
       {pvcs.slice(0, 5).map((pvc) => (
-        <div key={`${pvc.namespace}/${pvc.name}`} className="flex items-center justify-between text-xs font-mono">
-          <span className="text-[--color-text] truncate">{pvc.namespace}/{pvc.name}</span>
-          <span className={{ Bound: 'text-green-400', Pending: 'text-yellow-400', Lost: 'text-red-400' }[pvc.phase] ?? 'text-[--color-text-dim]'}>{pvc.phase}</span>
+        <div key={`${pvc.namespace}/${pvc.name}`} className="flex items-center justify-between text-xs">
+          <span className="text-(--color-text) truncate">{pvc.namespace}/{pvc.name}</span>
+          <span className={{ Bound: 'text-(--color-green)', Pending: 'text-(--color-yellow)', Lost: 'text-(--color-red)' }[pvc.phase] ?? 'text-(--color-text-dim)'}>{pvc.phase}</span>
         </div>
       ))}
     </div>
@@ -169,12 +169,12 @@ function CrashEvents({ events }: { events: KubeEvent[] }) {
   return (
     <div className="space-y-1.5">
       {warnings.map((e, i) => (
-        <div key={i} className="text-xs font-mono bg-red-950/20 rounded px-2 py-1.5 border border-red-900/50">
+        <div key={i} className="text-xs bg-(--color-red-dim) rounded px-2 py-1.5 border border-(--color-red)/35">
           <div className="flex items-center justify-between gap-2">
-            <span className="text-red-400 font-medium">{e.reason}</span>
-            <span className="text-[--color-text-dim]">{e.namespace}/{e.name}</span>
+            <span className="text-(--color-red) font-medium">{e.reason}</span>
+            <span className="text-(--color-text-dim)">{e.namespace}/{e.name}</span>
           </div>
-          <p className="text-[--color-text-muted] mt-0.5 truncate">{e.message}</p>
+          <p className="text-(--color-text-muted) mt-0.5 truncate">{e.message}</p>
         </div>
       ))}
     </div>
@@ -203,10 +203,10 @@ export function KubernetesMetricsCard({ data, loading }: { data: KubernetesData 
           <SectionHeader title="Cluster Resources" />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
             <GaugeBar label="CPU" value={data.cluster_resources.cpu_percent_avg} />
-            <div className="text-xs font-mono text-[--color-text] tabular-nums space-y-1">
-              <p><span className="text-[--color-text-muted]">CPU: </span>{data.cluster_resources.cpu_usage_cores.toFixed(2)} / {data.cluster_resources.cpu_capacity_cores.toFixed(2)} cores</p>
-              <p><span className="text-[--color-text-muted]">Memory: </span>{formatBytes(data.cluster_resources.memory_usage_bytes)} / {formatBytes(data.cluster_resources.memory_capacity_bytes)}</p>
-              <p><span className="text-[--color-text-muted]">Nodes reporting: </span>{data.cluster_resources.nodes_reporting}</p>
+            <div className="text-xs text-(--color-text) tabular-nums space-y-1">
+              <p><span className="text-(--color-text-muted)">CPU: </span>{data.cluster_resources.cpu_usage_cores.toFixed(2)} / {data.cluster_resources.cpu_capacity_cores.toFixed(2)} cores</p>
+              <p><span className="text-(--color-text-muted)">Memory: </span>{formatBytes(data.cluster_resources.memory_usage_bytes)} / {formatBytes(data.cluster_resources.memory_capacity_bytes)}</p>
+              <p><span className="text-(--color-text-muted)">Nodes reporting: </span>{data.cluster_resources.nodes_reporting}</p>
             </div>
           </div>
         </Card>
@@ -245,8 +245,8 @@ export function KubernetesMetricsCard({ data, loading }: { data: KubernetesData 
           } />
           <WorkloadSummary deployments={workloads.deployments} />
           {workloads.services && workloads.services.length > 0 && (
-            <div className="mt-3 pt-3 border-t border-[--color-border]">
-              <p className="text-xs text-[--color-text-muted] font-mono mb-1">{workloads.services.length} service{workloads.services.length !== 1 ? 's' : ''}</p>
+            <div className="mt-3 pt-3 border-t border-(--color-border)">
+              <p className="text-xs text-(--color-text-muted) mb-1">{workloads.services.length} service{workloads.services.length !== 1 ? 's' : ''}</p>
             </div>
           )}
         </Card>

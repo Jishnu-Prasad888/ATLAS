@@ -16,6 +16,7 @@ import {
   ConfirmDialog,
 } from '@/components/common'
 import { LOG_SOURCE_LABEL, downloadFile } from '@/utils'
+import { ArrowDownToLine, ChevronDown, Download, Radio, RefreshCw, Trash2 } from 'lucide-react'
 import type { LogSeverity, LogSource, LogEntry } from '@/types'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -39,12 +40,12 @@ const SEVERITY_STYLES: Record<
   LogSeverity,
   { pill: string; dot: string; row: string; label: string }
 > = {
-  Trace:    { pill: 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300',    dot: 'bg-slate-400',   row: '',                                          label: 'Trace'    },
-  Debug:    { pill: 'bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-300', dot: 'bg-violet-400',  row: '',                                          label: 'Debug'    },
-  Info:     { pill: 'bg-sky-100 text-sky-800 dark:bg-sky-900/40 dark:text-sky-300',           dot: 'bg-sky-400',     row: '',                                          label: 'Info'     },
-  Warning:  { pill: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',   dot: 'bg-amber-400',   row: 'bg-amber-50/50 dark:bg-amber-900/10',       label: 'Warning'  },
-  Error:    { pill: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',           dot: 'bg-red-500',     row: 'bg-red-50/50 dark:bg-red-900/10',           label: 'Error'    },
-  Critical: { pill: 'bg-red-200 text-red-900 dark:bg-red-900/60 dark:text-red-200 font-bold', dot: 'bg-red-600 animate-pulse', row: 'bg-red-100/80 dark:bg-red-900/25', label: 'Critical' },
+  Trace:    { pill: 'bg-(--color-surface-2) text-(--color-text-muted)',    dot: 'bg-(--color-gray)',   row: '',                                          label: 'Trace'    },
+  Debug:    { pill: 'bg-(--color-purple)/12 text-(--color-purple)', dot: 'bg-(--color-purple)',  row: '',                                          label: 'Debug'    },
+  Info:     { pill: 'bg-(--color-blue-dim) text-(--color-blue)',           dot: 'bg-(--color-blue)',     row: '',                                          label: 'Info'     },
+  Warning:  { pill: 'bg-(--color-yellow-dim) text-(--color-yellow)',   dot: 'bg-(--color-yellow)',   row: 'shadow-[inset_2px_0_0_var(--color-yellow)]',       label: 'Warning'  },
+  Error:    { pill: 'bg-(--color-red-dim) text-(--color-red)',           dot: 'bg-(--color-red)',     row: 'shadow-[inset_2px_0_0_var(--color-red)]',           label: 'Error'    },
+  Critical: { pill: 'bg-(--color-red-dim) text-(--color-red) font-bold', dot: 'bg-(--color-red) animate-pulse', row: 'shadow-[inset_2px_0_0_var(--color-red)]', label: 'Critical' },
 }
 
 // ─── Sub-components ───────────────────────────────────────────────────────────
@@ -54,7 +55,7 @@ function SeverityPill({ severity }: { severity: LogSeverity }) {
   const s = SEVERITY_STYLES[severity] ?? SEVERITY_STYLES.Info
   return (
     <span
-      className={`inline-flex items-center gap-1.5 shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase min-w-[5.5rem] justify-center ${s.pill}`}
+      className={`inline-flex items-center gap-1.5 shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold min-w-[5.5rem] justify-center ${s.pill}`}
       aria-label={`Severity: ${s.label}`}
     >
       <span className={`h-1.5 w-1.5 rounded-full ${s.dot}`} aria-hidden="true" />
@@ -77,10 +78,10 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
       role="row"
       aria-rowindex={index + 1}
       className={`
-        group border-b border-[--color-border] last:border-b-0
+        group border-b border-(--color-border) last:border-b-0
         transition-colors duration-100
         ${s.row}
-        ${hasExtra ? 'cursor-pointer hover:brightness-[0.97] dark:hover:brightness-110' : ''}
+        ${hasExtra ? 'cursor-pointer hover:bg-(--color-surface-2)/50' : ''}
       `}
     >
       {/* ── Main row ───────────────────────────────────────────────────── */}
@@ -102,7 +103,7 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
         {/* Timestamp */}
         <time
           dateTime={log.timestamp}
-          className="text-[11px] font-mono text-[--color-text-muted] shrink-0 tabular-nums w-[5.5rem] mt-0.5 leading-tight"
+          className="font-mono text-xs text-(--color-text-muted) shrink-0 w-[5.5rem] mt-0.5 leading-tight"
           title={new Date(log.timestamp).toLocaleString()}
         >
           {new Date(log.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
@@ -113,7 +114,7 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
 
         {/* Source */}
         <span
-          className="text-[11px] font-mono text-[--color-text-dim] shrink-0 w-[4.5rem] mt-0.5 truncate leading-tight"
+          className="text-[11px] text-(--color-text-dim) shrink-0 w-[4.5rem] mt-0.5 truncate leading-tight"
           title={log.source}
           aria-label={`Source: ${LOG_SOURCE_LABEL[log.source] ?? log.source}`}
         >
@@ -123,10 +124,10 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
         {/* Message */}
         <span
           className={`
-            text-[13px] font-mono text-[--color-text] min-w-0 flex-1 leading-snug break-words
+            font-mono text-[12.5px] text-(--color-text) min-w-0 flex-1 leading-snug break-words
             ${expanded ? '' : 'line-clamp-2'}
             ${log.severity === 'Error' || log.severity === 'Critical'
-              ? 'text-red-700 dark:text-red-300'
+              ? 'text-(--color-red)'
               : ''}
           `}
         >
@@ -136,10 +137,10 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
         {/* Expand indicator */}
         {hasExtra && (
           <span
-            className={`text-[--color-text-dim] shrink-0 mt-0.5 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
+            className={`text-(--color-text-dim) shrink-0 mt-0.5 transition-transform duration-150 ${expanded ? 'rotate-180' : ''}`}
             aria-hidden="true"
           >
-            ▾
+            <ChevronDown className="size-4" />
           </span>
         )}
       </div>
@@ -150,13 +151,13 @@ function LogRow({ log, index }: { log: LogEntry; index: number }) {
           id={detailId}
           role="region"
           aria-label="Additional log fields"
-          className="mx-4 mb-3 mt-0.5 pl-3 border-l-2 border-[--color-border] bg-[--color-surface-2]/60 rounded-r-md"
+          className="mx-4 mb-3 mt-0.5 pl-3 border-l-2 border-(--color-border) bg-(--color-surface-2)/60 rounded-r-md"
         >
           <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-1 py-2 px-2">
             {Object.entries(log.extra).map(([k, v]) => (
-              <div key={k} className="flex gap-2 text-[12px] font-mono min-w-0">
-                <dt className="text-[--color-text-dim] shrink-0 after:content-[':']">{k}</dt>
-                <dd className="text-[--color-text-muted] break-all min-w-0">{String(v)}</dd>
+              <div key={k} className="flex gap-2 text-[12px] min-w-0">
+                <dt className="text-(--color-text-dim) shrink-0 after:content-[':']">{k}</dt>
+                <dd className="text-(--color-text-muted) break-all min-w-0">{String(v)}</dd>
               </div>
             ))}
           </dl>
@@ -187,10 +188,10 @@ function SeverityChip({
       className={`
         inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold
         border transition-all duration-100 cursor-pointer
-        focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[--color-primary]
+        focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--color-primary)
         ${active
           ? `${s.pill} border-current shadow-sm`
-          : 'bg-transparent text-[--color-text-dim] border-[--color-border] hover:border-[--color-border-2]'
+          : 'bg-transparent text-(--color-text-dim) border-(--color-border) hover:border-(--color-border-2)'
         }
       `}
     >
@@ -312,15 +313,14 @@ export function LogsPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <style>{`@keyframes logs-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
-      {/* ── Header ────────────────────────────────────────────────────────── */}
+            {/* ── Header ────────────────────────────────────────────────────────── */}
       <PageHeader
         title={
           <span className="flex items-center gap-2">
             Logs
             {errorCount > 0 && (
               <span
-                className="rounded-full bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300 text-[11px] font-bold px-2 py-0.5 tabular-nums"
+                className="rounded-full bg-(--color-red-dim) text-(--color-red) text-[11px] font-bold px-2 py-0.5 tabular-nums"
                 aria-label={`${errorCount} error${errorCount !== 1 ? 's' : ''}`}
               >
                 {errorCount} error{errorCount !== 1 ? 's' : ''}
@@ -328,7 +328,7 @@ export function LogsPage() {
             )}
             {warningCount > 0 && (
               <span
-                className="rounded-full bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300 text-[11px] font-semibold px-2 py-0.5 tabular-nums"
+                className="rounded-full bg-(--color-yellow-dim) text-(--color-yellow) text-[11px] font-semibold px-2 py-0.5 tabular-nums"
                 aria-label={`${warningCount} warning${warningCount !== 1 ? 's' : ''}`}
               >
                 {warningCount} warning{warningCount !== 1 ? 's' : ''}
@@ -338,8 +338,8 @@ export function LogsPage() {
         }
         actions={
           <div className="flex items-center gap-2 flex-wrap">
-            <Button size="sm" variant="ghost" onClick={() => { setRefreshing(true); refetch(); setTimeout(() => setRefreshing(false), 800); }}>
-              <span style={{ display: 'inline-block', animation: refreshing ? 'logs-spin 0.6s linear' : 'none' }}>⟳</span> Refresh
+            <Button size="sm" variant="secondary" onClick={() => { setRefreshing(true); refetch(); setTimeout(() => setRefreshing(false), 800); }}>
+              <RefreshCw className={refreshing ? 'atlas-spin' : ''} /> Refresh
             </Button>
             {/* Live toggle */}
             <Button
@@ -350,15 +350,16 @@ export function LogsPage() {
               aria-label={liveMode ? 'Disable live log stream' : 'Enable live log stream'}
             >
               <span className="flex items-center gap-1.5">
+                {!liveMode && <Radio className="size-3.5" />}
                 {liveMode && (
                   <span
                     className={`h-1.5 w-1.5 rounded-full transition-colors ${
-                      connected ? 'bg-green-400 animate-pulse' : 'bg-red-400'
+                      connected ? 'bg-(--color-green) animate-pulse' : 'bg-(--color-red)'
                     }`}
                     aria-label={connected ? 'Connected' : 'Disconnected'}
                   />
                 )}
-                {liveMode ? 'Live' : 'Live'}
+                {liveMode ? 'Streaming' : 'Go live'}
               </span>
             </Button>
 
@@ -371,12 +372,12 @@ export function LogsPage() {
                 aria-pressed={autoScroll}
                 title="Auto-scroll to newest entries"
               >
-                ↓ Auto-scroll
+                <ArrowDownToLine /> Auto-scroll
               </Button>
             )}
 
             <Button size="sm" variant="secondary" onClick={handleExport} aria-label="Export logs as JSON">
-              Export
+              <Download /> Export
             </Button>
 
             {isAdmin && (
@@ -387,7 +388,7 @@ export function LogsPage() {
                 loading={clearing}
                 aria-label="Clear log entries"
               >
-                Clear
+                <Trash2 /> Clear
               </Button>
             )}
           </div>
@@ -407,15 +408,15 @@ export function LogsPage() {
       )}
 
       {/* ── Filters ───────────────────────────────────────────────────────── */}
-      <section aria-label="Log filters">
-        <div className="flex flex-wrap gap-3 items-end">
+      <section aria-label="Log filters" className="rounded-xl border border-(--color-border) bg-(--color-surface) p-4 shadow-(--shadow-card)">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[repeat(3,minmax(0,180px))_1fr] items-end">
           {/* Agent */}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-[--color-text-dim] uppercase tracking-wide">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-(--color-text)">
             Agent
             <Select
               value={agentId}
               onChange={(e) => setAgentId(e.target.value)}
-              className="w-44 text-sm"
+              className="w-full"
               aria-label="Filter by agent"
             >
               <option value="">All agents</option>
@@ -426,12 +427,12 @@ export function LogsPage() {
           </label>
 
           {/* Severity */}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-[--color-text-dim] uppercase tracking-wide">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-(--color-text)">
             Level
             <Select
               value={severity}
               onChange={(e) => setSeverity(e.target.value)}
-              className="w-32 text-sm"
+              className="w-full"
               aria-label="Filter by severity level"
             >
               <option value="">All levels</option>
@@ -442,12 +443,12 @@ export function LogsPage() {
           </label>
 
           {/* Source */}
-          <label className="flex flex-col gap-1 text-[11px] font-semibold text-[--color-text-dim] uppercase tracking-wide">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-(--color-text)">
             Source
             <Select
               value={source}
               onChange={(e) => setSource(e.target.value)}
-              className="w-40 text-sm"
+              className="w-full"
               aria-label="Filter by log source"
             >
               <option value="">All sources</option>
@@ -458,7 +459,7 @@ export function LogsPage() {
           </label>
 
           {/* Search */}
-          <label className="flex flex-col gap-1 flex-1 min-w-40 text-[11px] font-semibold text-[--color-text-dim] uppercase tracking-wide">
+          <label className="flex flex-col gap-1.5 text-[13px] font-medium text-(--color-text)">
             Search
             <Input
               placeholder="Filter messages…"
@@ -467,7 +468,6 @@ export function LogsPage() {
               disabled={liveMode}
               aria-label="Search log messages"
               aria-disabled={liveMode}
-              className="text-sm"
             />
           </label>
         </div>
@@ -475,7 +475,7 @@ export function LogsPage() {
         {/* Quick severity chips (only visible when there are logs) */}
         {logs.length > 0 && (
           <div
-            className="flex flex-wrap gap-1.5 mt-3"
+            className="flex flex-wrap items-center gap-1.5 mt-3 pt-3 border-t border-(--color-border)"
             role="group"
             aria-label="Quick filter by severity"
           >
@@ -492,7 +492,7 @@ export function LogsPage() {
               <button
                 type="button"
                 onClick={() => setSeverity('')}
-                className="text-[11px] text-[--color-text-dim] hover:text-[--color-text] underline underline-offset-2 ml-1"
+                className="text-[11px] text-(--color-text-dim) hover:text-(--color-text) underline underline-offset-2 ml-1"
                 aria-label="Clear severity filter"
               >
                 Clear filter
@@ -506,12 +506,12 @@ export function LogsPage() {
       <Card padding={false} className="overflow-hidden">
         {/* Table header */}
         <div
-          className="flex items-center justify-between gap-2 px-4 py-2 border-b border-[--color-border] bg-[--color-surface-1]/50"
+          className="flex items-center justify-between gap-2 px-4 py-2.5 border-b border-(--color-border) bg-(--color-surface-2)"
           role="rowgroup"
           aria-label="Log table header"
         >
           <div
-            className="flex items-center gap-3 text-[11px] font-semibold text-[--color-text-dim] uppercase tracking-wider"
+            className="hidden sm:flex items-center gap-3 text-xs font-medium text-(--color-text-muted)"
             role="row"
             aria-label="Column headers"
           >
@@ -524,17 +524,17 @@ export function LogsPage() {
           <div className="flex items-center gap-3">
             {liveMode && (
               <span
-                className={`flex items-center gap-1.5 text-[11px] font-mono ${
+                className={`flex items-center gap-1.5 text-xs font-medium ${
                   connected
-                    ? 'text-green-600 dark:text-green-400'
-                    : 'text-red-500 dark:text-red-400'
+                    ? 'text-(--color-green)'
+                    : 'text-(--color-red)'
                 }`}
                 aria-live="polite"
                 aria-atomic="true"
               >
                 <span
                   className={`h-1.5 w-1.5 rounded-full ${
-                    connected ? 'bg-green-500 animate-pulse' : 'bg-red-400'
+                    connected ? 'bg-(--color-green) animate-pulse' : 'bg-(--color-red)'
                   }`}
                   aria-hidden="true"
                 />
@@ -543,7 +543,7 @@ export function LogsPage() {
             )}
 
             <span
-              className="text-[11px] font-mono text-[--color-text-dim] tabular-nums"
+              className="text-xs text-(--color-text-muted)"
               aria-live="polite"
               aria-label={`${logs.length} log entries`}
             >
@@ -590,10 +590,10 @@ export function LogsPage() {
       {logs.length > 20 && (
         <button
           type="button"
-          className="self-start text-[12px] text-[--color-text-dim] hover:text-[--color-text] underline underline-offset-2 focus-visible:outline-2"
+          className="self-start text-[12px] text-(--color-text-dim) hover:text-(--color-text) underline underline-offset-2 focus-visible:outline-2"
           onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
         >
-          ↑ Back to top
+          Back to top
         </button>
       )}
     </div>
