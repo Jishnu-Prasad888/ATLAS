@@ -261,22 +261,22 @@ export function AtlasAiPanel() {
         maxWidth: 'min(720px, 100vw - 48px)',
       }
   const panelClassName = modalMode
-    ? 'relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-[--color-border] bg-[--color-bg] text-[--color-text] shadow-2xl'
-    : 'fixed top-0 bottom-0 right-0 z-40 flex flex-col border-l border-[--color-border] bg-[--color-bg] text-[--color-text] shadow-2xl'
+    ? 'relative flex h-full w-full flex-col overflow-hidden rounded-xl border border-(--color-border) bg-(--color-bg) text-(--color-text) shadow-2xl'
+    : 'fixed top-0 bottom-0 right-0 z-40 flex flex-col border-l border-(--color-border) bg-(--color-bg) text-(--color-text) shadow-2xl'
   const panelWrapperClass = modalMode
     ? 'fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4'
     : undefined
 
   const keyStatusBadge = keyStatus?.unlocked ? (
-    <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-emerald-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-(--color-green)/35 bg-(--color-green-dim) px-2 py-0.5 text-xs font-semibold text-(--color-green)">
       <CheckCircle2 size={12} aria-hidden="true" /> Unlocked
     </span>
   ) : keyStatus?.hasKey ? (
-    <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-amber-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-(--color-yellow)/35 bg-(--color-yellow-dim) px-2 py-0.5 text-xs font-semibold text-(--color-yellow)">
       <LockKeyhole size={12} aria-hidden="true" /> Locked
     </span>
   ) : (
-    <span className="inline-flex items-center gap-1 rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-300">
+    <span className="inline-flex items-center gap-1 rounded-full border border-(--color-red)/35 bg-(--color-red-dim) px-2 py-0.5 text-xs font-semibold text-(--color-red)">
       <XCircle size={12} aria-hidden="true" /> Missing
     </span>
   )
@@ -303,32 +303,32 @@ export function AtlasAiPanel() {
           tabIndex={0}
           onPointerDown={handleResizePointerDown}
           onKeyDown={handleResizeKeyDown}
-          className="group absolute left-0 top-0 bottom-0 w-2 cursor-col-resize bg-[--color-border]/50 hover:bg-[--color-border] focus:outline-none"
+          className="group absolute left-0 top-0 bottom-0 w-2 cursor-col-resize bg-(--color-border)/50 hover:bg-(--color-border) focus:outline-none"
         />
       )}
 
-      <div className="flex items-center justify-between border-b border-[--color-border] px-3 py-3 pl-4">
-        <div className="flex min-w-0 items-center gap-3 text-xs font-mono text-[--color-text]">
+      <div className="flex items-center justify-between border-b border-(--color-border) px-3 py-3 pl-4">
+        <div className="flex min-w-0 items-center gap-3 text-xs text-(--color-text)">
           <ShieldCheck size={16} />
           <span id="atlas-ai-title" className="font-semibold">
             ATLAS-AI (role-aware)
           </span>
           {activeThread ? (
-            <span className="truncate text-[10px] uppercase tracking-wide text-[--color-text-dim]">
+            <span className="truncate text-xs text-(--color-text-dim)">
               Thread: {activeThread.title || 'Untitled'}
             </span>
           ) : (
-            <span className="text-[10px] uppercase tracking-wide text-[--color-text-dim]">No thread</span>
+            <span className="text-xs text-(--color-text-dim)">No thread</span>
           )}
-          {keyLoading && <span className="text-[10px] text-[--color-text-dim]">loading key…</span>}
+          {keyLoading && <span className="text-[11px] text-(--color-text-dim)">loading key…</span>}
         </div>
-        <div className="flex items-center gap-2 text-[--color-text-dim]">
+        <div className="flex items-center gap-2 text-(--color-text-dim)">
           {keyStatusBadge}
           <button
             type="button"
             onClick={handleNewThread}
             aria-label="Start new thread"
-            className="hover:text-[--color-text] text-[11px] font-mono flex items-center gap-1"
+            className="hover:text-(--color-text) text-[11px] flex items-center gap-1"
           >
             <Plus size={14} /> New
           </button>
@@ -336,7 +336,7 @@ export function AtlasAiPanel() {
             type="button"
             onClick={() => setShowSettings((v) => !v)}
             aria-label="API key settings"
-            className="hover:text-[--color-text]"
+            className="hover:text-(--color-text)"
           >
             <Settings size={14} />
           </button>
@@ -345,38 +345,38 @@ export function AtlasAiPanel() {
             onClick={handleModalToggle}
             aria-label={modalToggleLabel}
             aria-pressed={modalMode}
-            className="hover:text-[--color-text]"
+            className="hover:text-(--color-text)"
           >
             {modalMode ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          <button type="button" onClick={toggle} aria-label="Close" className="hover:text-[--color-text]">
+          <button type="button" onClick={toggle} aria-label="Close" className="hover:text-(--color-text)">
             <X size={14} />
           </button>
         </div>
       </div>
 
       {showSettings && (
-        <div className="border-b border-[--color-border] bg-[--color-surface] p-3 pb-4">
-          <div className="mb-2 flex items-center justify-between gap-2 text-xs font-mono text-[--color-text]">
+        <div className="border-b border-(--color-border) bg-(--color-surface) p-3 pb-4">
+          <div className="mb-2 flex items-center justify-between gap-2 text-xs text-(--color-text)">
             <span className="flex items-center gap-2">
               <KeyRound size={14} /> API Key
             </span>
             {keyStatusBadge}
           </div>
-          <div className="mb-2 text-[10px] text-[--color-text-dim]">
+          <div className="mb-2 text-[11px] text-(--color-text-dim)">
             Provider: {keyStatus?.provider ?? 'not set'}
             {keyStatus?.unlock_expires_at && keyStatus.unlocked && (
               <span className="ml-2">expires {new Date(keyStatus.unlock_expires_at).toLocaleTimeString()}</span>
             )}
           </div>
-          <div className="grid grid-cols-2 gap-3 text-[10px]">
+          <div className="grid grid-cols-2 gap-3 text-[11px]">
             <div className="space-y-2">
-              <label htmlFor="atlas-ai-provider" className="text-[--color-text-dim]">
+              <label htmlFor="atlas-ai-provider" className="text-(--color-text-dim)">
                 Provider
               </label>
               <select
                 id="atlas-ai-provider"
-                className="mt-1 w-full rounded border border-[--color-border] bg-[--color-bg] px-2 py-1 text-[--color-text]"
+                className="mt-1 w-full rounded border border-(--color-border) bg-(--color-bg) px-2 py-1 text-(--color-text)"
                 value={provider}
                 onChange={(e) => setProvider(e.target.value as 'openai' | 'local')}
                 disabled={keyWorking}
@@ -384,13 +384,13 @@ export function AtlasAiPanel() {
                 <option value="openai">OpenAI</option>
                 <option value="local">Local</option>
               </select>
-              <label htmlFor="atlas-ai-apikey" className="text-[--color-text-dim]">
+              <label htmlFor="atlas-ai-apikey" className="text-(--color-text-dim)">
                 API Key
               </label>
               <div className="relative mt-1">
                 <input
                   id="atlas-ai-apikey"
-                  className="w-full rounded border border-[--color-border] bg-[--color-bg] px-2 py-1 pr-7 text-[--color-text]"
+                  className="w-full rounded border border-(--color-border) bg-(--color-bg) px-2 py-1 pr-7 text-(--color-text)"
                   type={showApiKey ? 'text' : 'password'}
                   value={apiKey}
                   onChange={(e) => setApiKey(e.target.value)}
@@ -401,18 +401,18 @@ export function AtlasAiPanel() {
                   type="button"
                   onClick={() => setShowApiKey((v) => !v)}
                   aria-label={showApiKey ? 'Hide API key' : 'Show API key'}
-                  className="absolute inset-y-0 right-1 flex items-center px-1 text-[--color-text-dim] hover:text-[--color-text]"
+                  className="absolute inset-y-0 right-1 flex items-center px-1 text-(--color-text-dim) hover:text-(--color-text)"
                 >
                   {showApiKey ? <EyeOff size={12} /> : <Eye size={12} />}
                 </button>
               </div>
-              <label htmlFor="atlas-ai-passphrase" className="text-[--color-text-dim]">
+              <label htmlFor="atlas-ai-passphrase" className="text-(--color-text-dim)">
                 Set Passphrase
               </label>
               <div className="relative mt-1">
                 <input
                   id="atlas-ai-passphrase"
-                  className="w-full rounded border border-[--color-border] bg-[--color-bg] px-2 py-1 pr-7 text-[--color-text]"
+                  className="w-full rounded border border-(--color-border) bg-(--color-bg) px-2 py-1 pr-7 text-(--color-text)"
                   type={showPassphrase ? 'text' : 'password'}
                   value={passphrase}
                   onChange={(e) => setPassphrase(e.target.value)}
@@ -423,14 +423,14 @@ export function AtlasAiPanel() {
                   type="button"
                   onClick={() => setShowPassphrase((v) => !v)}
                   aria-label={showPassphrase ? 'Hide passphrase' : 'Show passphrase'}
-                  className="absolute inset-y-0 right-1 flex items-center px-1 text-[--color-text-dim] hover:text-[--color-text]"
+                  className="absolute inset-y-0 right-1 flex items-center px-1 text-(--color-text-dim) hover:text-(--color-text)"
                 >
                   {showPassphrase ? <EyeOff size={12} /> : <Eye size={12} />}
                 </button>
               </div>
               <button
                 type="button"
-                className="w-full rounded bg-[--color-text] py-1 text-[10px] font-semibold text-[--color-bg] disabled:opacity-60"
+                className="w-full rounded bg-(--color-text) py-1 text-[11px] font-semibold text-(--color-bg) disabled:opacity-60"
                 onClick={() => {
                   if (apiKey && passphrase) {
                     storeKey(provider, apiKey, passphrase)
@@ -444,13 +444,13 @@ export function AtlasAiPanel() {
               </button>
             </div>
             <div className="space-y-2">
-              <label htmlFor="atlas-ai-unlock" className="text-[--color-text-dim]">
+              <label htmlFor="atlas-ai-unlock" className="text-(--color-text-dim)">
                 Unlock Passphrase
               </label>
               <div className="relative mt-1">
                 <input
                   id="atlas-ai-unlock"
-                  className="w-full rounded border border-[--color-border] bg-[--color-bg] px-2 py-1 pr-7 text-[--color-text]"
+                  className="w-full rounded border border-(--color-border) bg-(--color-bg) px-2 py-1 pr-7 text-(--color-text)"
                   type={showUnlockPass ? 'text' : 'password'}
                   value={unlockPass}
                   onChange={(e) => setUnlockPass(e.target.value)}
@@ -461,7 +461,7 @@ export function AtlasAiPanel() {
                   type="button"
                   onClick={() => setShowUnlockPass((v) => !v)}
                   aria-label={showUnlockPass ? 'Hide passphrase' : 'Show passphrase'}
-                  className="absolute inset-y-0 right-1 flex items-center px-1 text-[--color-text-dim] hover:text-[--color-text]"
+                  className="absolute inset-y-0 right-1 flex items-center px-1 text-(--color-text-dim) hover:text-(--color-text)"
                 >
                   {showUnlockPass ? <EyeOff size={12} /> : <Eye size={12} />}
                 </button>
@@ -469,7 +469,7 @@ export function AtlasAiPanel() {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  className="flex-1 rounded bg-emerald-500 py-1 text-[10px] font-semibold text-black disabled:opacity-60"
+                  className="flex-1 rounded bg-(--color-green) py-1 text-[11px] font-semibold text-black disabled:opacity-60"
                   onClick={() => {
                     if (unlockPass) {
                       unlockKey(unlockPass)
@@ -482,14 +482,14 @@ export function AtlasAiPanel() {
                 </button>
                 <button
                   type="button"
-                  className="flex-1 rounded bg-amber-500 py-1 text-[10px] font-semibold text-black disabled:opacity-60"
+                  className="flex-1 rounded bg-(--color-yellow) py-1 text-[11px] font-semibold text-black disabled:opacity-60"
                   onClick={() => lockKey()}
                   disabled={keyWorking}
                 >
                   <LockKeyhole size={12} className="inline mr-1" /> Lock
                 </button>
               </div>
-              <p className="text-[10px] text-[--color-text-dim]">
+              <p className="text-[11px] text-(--color-text-dim)">
                 Keys are encrypted locally; passphrase is never stored.
               </p>
             </div>
@@ -499,21 +499,21 @@ export function AtlasAiPanel() {
 
       <div className="flex flex-1 overflow-hidden">
         {threadsCollapsed ? (
-          <div className="flex w-12 flex-col items-center justify-start border-r border-[--color-border] bg-[--color-surface] py-3">
+          <div className="flex w-12 flex-col items-center justify-start border-r border-(--color-border) bg-(--color-surface) py-3">
             <button
               type="button"
               onClick={toggleThreads}
               aria-label={threadsToggleLabel}
               aria-expanded={!threadsCollapsed}
-              className="flex flex-col items-center gap-1 rounded border border-[--color-border] bg-[--color-bg] px-1.5 py-1 text-[10px] font-mono text-[--color-text] hover:border-[--color-border-strong]"
+              className="flex flex-col items-center gap-1 rounded border border-(--color-border) bg-(--color-bg) px-1.5 py-1 text-[11px] text-(--color-text) hover:border-(--color-border-strong)"
             >
               <ChevronRight size={14} />
-              <span className="text-center text-[9px] uppercase tracking-[0.2em]">Threads</span>
+              <span className="text-center text-[11px]">Threads</span>
             </button>
           </div>
         ) : (
-          <aside className="flex w-64 min-w-[16rem] flex-col border-r border-[--color-border] bg-[--color-surface] p-3">
-            <div className="mb-3 flex items-center justify-between text-xs font-mono text-[--color-text]">
+          <aside className="flex w-64 min-w-[16rem] flex-col border-r border-(--color-border) bg-(--color-surface) p-3">
+            <div className="mb-3 flex items-center justify-between text-xs text-(--color-text)">
               <div className="flex items-center gap-2">
                 <span>Threads</span>
                 <button
@@ -521,28 +521,28 @@ export function AtlasAiPanel() {
                   onClick={toggleThreads}
                   aria-label={threadsToggleLabel}
                   aria-expanded={!threadsCollapsed}
-                  className="flex h-6 w-6 items-center justify-center rounded border border-[--color-border] bg-[--color-bg] text-[--color-text] hover:border-[--color-border-strong]"
+                  className="flex h-6 w-6 items-center justify-center rounded border border-(--color-border) bg-(--color-bg) text-(--color-text) hover:border-(--color-border-strong)"
                 >
                   <ChevronLeft size={12} />
                 </button>
               </div>
-              <div className="flex items-center gap-2 text-[10px] uppercase tracking-wide text-[--color-text-dim]">
+              <div className="flex items-center gap-2 text-xs text-(--color-text-dim)">
                 <span>{threads.length} total</span>
                 <button
                   type="button"
                   onClick={handleNewThread}
-                  className="flex items-center gap-1 rounded border border-[--color-border] bg-[--color-bg] px-2 py-1 text-[10px] font-semibold text-[--color-text] hover:border-[--color-border-strong]"
+                  className="flex items-center gap-1 rounded border border-(--color-border) bg-(--color-bg) px-2 py-1 text-[11px] font-semibold text-(--color-text) hover:border-(--color-border-strong)"
                 >
                   <Plus size={12} /> New
                 </button>
               </div>
             </div>
             {loadingThreads ? (
-              <div className="flex items-center gap-2 text-[11px] text-[--color-text-dim]">
+              <div className="flex items-center gap-2 text-[11px] text-(--color-text-dim)">
                 <Loader2 size={14} className="animate-spin" /> Loading threads…
               </div>
             ) : threads.length === 0 ? (
-              <div className="text-[11px] text-[--color-text-dim] font-mono">
+              <div className="text-[11px] text-(--color-text-dim)">
                 No threads yet. Start a conversation.
               </div>
             ) : (
@@ -563,25 +563,25 @@ export function AtlasAiPanel() {
                       }}
                       className={`w-full rounded border px-2 py-2 cursor-pointer outline-none ${
                         isActive
-                          ? 'border-[--color-border-strong] bg-[--color-bg]'
-                          : 'border-[--color-border] bg-[--color-surface]'
+                          ? 'border-(--color-border-strong) bg-(--color-bg)'
+                          : 'border-(--color-border) bg-(--color-surface)'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="text-[11px] font-mono text-[--color-text] truncate">{t.title || 'Untitled'}</div>
+                        <div className="text-[11px] text-(--color-text) truncate">{t.title || 'Untitled'}</div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] text-[--color-text-dim]">{t.message_count}</span>
+                          <span className="text-[11px] text-(--color-text-dim)">{t.message_count}</span>
                           <button
                             type="button"
                             aria-label="Delete thread"
                             onClick={(e) => handleDeleteThread(t.id, e)}
-                            className="text-[--color-text-dim] hover:text-red-400"
+                            className="text-(--color-text-dim) hover:text-(--color-red)"
                           >
                             <Trash2 size={12} />
                           </button>
                         </div>
                       </div>
-                      <div className="text-[10px] text-[--color-text-dim] mt-1">Updated {formatTime(t.updated_at)}</div>
+                      <div className="text-[11px] text-(--color-text-dim) mt-1">Updated {formatTime(t.updated_at)}</div>
                     </div>
                   )
                 })}
@@ -593,10 +593,10 @@ export function AtlasAiPanel() {
         <div className="flex-1 flex flex-col">
           <div ref={scrollRef} className="flex-1 overflow-y-auto px-3 py-3 flex flex-col gap-2">
             {loadingMessages && (
-              <div className="text-[11px] font-mono text-[--color-text-dim]">Loading conversation…</div>
+              <div className="text-[11px] text-(--color-text-dim)">Loading conversation…</div>
             )}
             {!loadingMessages && messages.length === 0 && (
-              <div className="text-[11px] font-mono text-[--color-text-dim]">
+              <div className="text-[11px] text-(--color-text-dim)">
                 Start a new thread or select an existing one. Mutating actions will ask for confirmation.
               </div>
             )}
@@ -605,21 +605,21 @@ export function AtlasAiPanel() {
                 key={m.id}
                 className={`rounded-md border px-3 py-2 text-xs font-mono ${
                   m.role === 'user'
-                    ? 'border-[--color-border] bg-[--color-surface]'
-                    : 'border-[--color-border] bg-[--color-surface-2]'
+                    ? 'border-(--color-border) bg-(--color-surface)'
+                    : 'border-(--color-border) bg-(--color-surface-2)'
                 }`}
               >
-                <div className="text-[10px] uppercase tracking-wide text-[--color-text-dim] mb-1">
+                <div className="text-xs text-(--color-text-dim) mb-1">
                   {m.role}
                   {m.created_at && (
-                    <span className="ml-2 lowercase text-[--color-text-muted]">{formatTime(m.created_at)}</span>
+                    <span className="ml-2 lowercase text-(--color-text-muted)">{formatTime(m.created_at)}</span>
                   )}
                 </div>
                 <div className="flex items-start gap-2">
-                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-[--color-border] bg-[--color-surface] text-[--color-text-dim]">
+                  <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-(--color-border) bg-(--color-surface) text-(--color-text-dim)">
                     {m.role === 'user' ? <User size={12} /> : <Bot size={12} />}
                   </span>
-                  <AtlasAiMarkdown className="whitespace-pre-wrap leading-relaxed text-[--color-text]">
+                  <AtlasAiMarkdown className="whitespace-pre-wrap leading-relaxed text-(--color-text)">
                     {m.content ?? ''}
                   </AtlasAiMarkdown>
                 </div>
@@ -639,28 +639,28 @@ export function AtlasAiPanel() {
           </div>
 
           {pending.length > 0 && (
-            <div className="border-t border-[--color-border] px-3 py-2">
-              <div className="flex items-center gap-2 text-[11px] font-mono text-amber-200 mb-2">
+            <div className="border-t border-(--color-border) px-3 py-2">
+              <div className="flex items-center gap-2 text-[11px] text-(--color-yellow) mb-2">
                 <TriangleAlert size={14} /> Pending actions (confirmation required)
               </div>
               <div className="space-y-2">
                 {pending.map((p, idx) => (
                   <div
                     key={`${p.name}-${idx}`}
-                    className="rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-mono text-[--color-text]"
+                    className="rounded border border-(--color-yellow)/35 bg-(--color-yellow-dim) px-3 py-2 text-xs text-(--color-text)"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="uppercase tracking-wide text-[10px]">{p.name}</span>
+                      <span className="text-xs">{p.name}</span>
                       <button
                         type="button"
-                        className="text-[10px] uppercase px-2 py-1 rounded bg-amber-500 text-black font-semibold"
+                        className="text-xs px-2 py-1 rounded bg-(--color-yellow) text-black font-semibold"
                         onClick={() => confirm(p)}
                         disabled={sending}
                       >
                         Confirm
                       </button>
                     </div>
-                    <pre className="mt-1 text-[10px] text-[--color-text-dim] whitespace-pre-wrap">
+                    <pre className="mt-1 text-[11px] text-(--color-text-dim) whitespace-pre-wrap">
                       {JSON.stringify(p.arguments, null, 2)}
                     </pre>
                   </div>
@@ -669,11 +669,11 @@ export function AtlasAiPanel() {
             </div>
           )}
 
-          {error && <div className="border-t border-[--color-border] px-3 py-2 text-[11px] font-mono text-red-300">{error}</div>}
+          {error && <div className="border-t border-(--color-border) px-3 py-2 text-[11px] text-(--color-red)">{error}</div>}
 
-          <div className="flex items-center gap-2 border-t border-[--color-border] px-3 py-2">
+          <div className="flex items-center gap-2 border-t border-(--color-border) px-3 py-2">
             <textarea
-              className="flex-1 rounded border border-[--color-border] bg-[--color-surface] px-2 py-1 text-xs font-mono text-[--color-text] focus:outline-none focus:border-[--color-border-strong]"
+              className="flex-1 rounded border border-(--color-border) bg-(--color-surface) px-2 py-1 text-xs text-(--color-text) focus:outline-none focus:border-(--color-border-strong)"
               placeholder="Ask ATLAS-AI..."
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -684,7 +684,7 @@ export function AtlasAiPanel() {
               type="button"
               onClick={handleSend}
               disabled={sending || !draft.trim()}
-              className="rounded bg-[--color-text] text-[--color-bg] px-2 py-1 text-xs font-mono hover:opacity-90 disabled:opacity-50"
+              className="rounded bg-(--color-text) text-(--color-bg) px-2 py-1 text-xs hover:opacity-90 disabled:opacity-50"
             >
               {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={14} />}
             </button>
@@ -700,13 +700,13 @@ export function AtlasAiPanel() {
         <button
           type="button"
           onClick={toggle}
-          className="fixed bottom-4 right-4 z-40 flex items-center gap-2 rounded-full bg-[--color-surface] border border-[--color-border] px-3 py-2 text-xs font-mono text-[--color-text] shadow-lg hover:border-[--color-border-strong]"
+          className="fixed bottom-5 right-5 z-40 flex h-10 items-center gap-2 rounded-full bg-(--color-accent) pl-3.5 pr-4 text-[13px] font-semibold text-(--color-accent-fg) shadow-(--shadow-pop) transition-transform hover:-translate-y-0.5 hover:bg-(--color-accent-strong)"
           aria-label="Toggle ATLAS-AI"
         >
           <MessageCircle size={16} />
-          ATLAS-AI
+          Ask ATLAS-AI
           {pending.length > 0 && (
-            <span className="ml-1 rounded-full bg-amber-500/20 text-amber-300 px-2 py-0.5 text-[10px] border border-amber-500/30">
+            <span className="ml-1 rounded-full bg-(--color-yellow-dim) text-(--color-yellow) px-2 py-0.5 text-[11px] border border-(--color-yellow)/35">
               {pending.length}
             </span>
           )}

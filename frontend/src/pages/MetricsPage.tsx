@@ -8,6 +8,7 @@ import { queryKeys } from '@/hooks/queryKeys'
 import { PageHeader } from '@/components/layout/AppLayout'
 import {
   Card,
+  Segmented,
   Select,
   Button,
   LoadingState,
@@ -17,7 +18,7 @@ import {
   ConfirmDialog,
 } from '@/components/common'
 import { formatBytes, formatBandwidth, formatUptime, gaugeColor } from '@/utils'
-import { ArrowDownRight, ArrowUpRight } from 'lucide-react'
+import { ArrowDownRight, ArrowUpRight, RefreshCw } from 'lucide-react'
 import {
   ResponsiveContainer,
   AreaChart,
@@ -749,100 +750,80 @@ export function MetricsPage() {
   }, [filteredProcesses])
 
   return (
-    <div>
-      <style>{`@keyframes metrics-spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+    <div className="page-stack">
       <PageHeader
         title="Metrics"
-        subtitle="Historical and live telemetry"
+        subtitle="Live and historical telemetry for each agent"
         actions={(
-          <Button size="sm" variant="ghost" onClick={handleRefresh}>
-            <span
-              style={{ display: 'inline-block', animation: refreshing ? 'metrics-spin 0.6s linear' : 'none' }}
-            >⟳</span> Refresh
+          <Button size="sm" variant="secondary" onClick={handleRefresh}>
+            <RefreshCw className={refreshing ? 'atlas-spin' : ''} /> Refresh
           </Button>
         )}
       />
 
       {/* Controls */}
-      <div className="flex flex-wrap items-center gap-3 mb-5">
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-(--color-border) bg-(--color-surface) p-3 shadow-(--shadow-card)">
         <Select
           value={agentId}
           onChange={(e) => setSelectedAgentId(e.target.value)}
-          className="w-48"
+          className="w-52"
+          aria-label="Agent"
         >
           {agents?.map((a) => (
             <option key={a.agent_id} value={a.agent_id}>{a.hostname}</option>
           ))}
         </Select>
 
-        <Select
+        <Segmented
+          ariaLabel="Metric"
           value={metricType}
-          onChange={(e) => setMetricType(e.target.value as MetricType)}
-          className="w-32"
-        >
-          {METRIC_OPTIONS.map((o) => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </Select>
-
-        <div className="flex items-center gap-1">
-          {TIME_RANGES.map((r) => (
-            <Button
-              key={r.label}
-              size="sm"
-                  variant={TIME_RANGES.indexOf(r) === timeRangeIdx ? 'primary' : 'ghost'}
-              onClick={() => setTimeRangeIdx(TIME_RANGES.indexOf(r))}
-            >
-              {r.label}
-            </Button>
-          ))}
-        </div>
+          onChange={(v) => setMetricType(v as MetricType)}
+          options={METRIC_OPTIONS.map((o) => ({ value: o.value, label: o.label }))}
+        />
 
         {metricType === 'storage' && (
-          <div className="flex items-center gap-1">
-            <Button
-              size="sm"
-              variant={storageView === 'partitions' ? 'primary' : 'ghost'}
-              onClick={() => setStorageView('partitions')}
-            >
-              Partitions
-            </Button>
-            <Button
-              size="sm"
-              variant={storageView === 'disks' ? 'primary' : 'ghost'}
-              onClick={() => setStorageView('disks')}
-            >
-              Disks
-            </Button>
-          </div>
+          <Segmented
+            ariaLabel="Storage view"
+            value={storageView}
+            onChange={(v) => setStorageView(v as typeof storageView)}
+            options={[{ value: 'partitions', label: 'Partitions' }, { value: 'disks', label: 'Disks' }]}
+          />
         )}
+
+        <Segmented
+          className="ml-auto"
+          ariaLabel="Time range"
+          value={String(timeRangeIdx)}
+          onChange={(v) => setTimeRangeIdx(Number(v))}
+          options={TIME_RANGES.map((r, i) => ({ value: String(i), label: r.label }))}
+        />
       </div>
 
       {/* Current gauges */}
       {agentId && (
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4">
           {cpu && (
             <Card>
-              <p className="text-xs text-[--color-text-muted] font-mono mb-2">CPU</p>
+              <p className="mb-3 text-[13px] font-medium text-(--color-text)">CPU</p>
               <GaugeBar label="Usage" value={cpu.usage_pct} />
               <div className="flex items-center gap-4 mt-2">
                 <Sparkline values={history.cpu} color={gaugeColor(cpu.usage_pct)} width={60} height={20} />
                 <div>
-                  <p className="text-xs text-[--color-text-dim] font-mono">{cpu.core_count} cores</p>
-                  <p className="text-xs text-[--color-text-dim] font-mono">load {cpu.load_avg_1m.toFixed(2)}</p>
+                  <p className="text-xs text-(--color-text-dim)">{cpu.core_count} cores</p>
+                  <p className="text-xs text-(--color-text-dim)">load {cpu.load_avg_1m.toFixed(2)}</p>
                 </div>
               </div>
             </Card>
           )}
           {ram && (
             <Card>
-              <p className="text-xs text-[--color-text-muted] font-mono mb-2">RAM</p>
+              <p className="mb-3 text-[13px] font-medium text-(--color-text)">RAM</p>
               <GaugeBar label="Usage" value={ram.usage_pct} />
-              <p className="text-xs text-[--color-text-dim] font-mono mt-2">
+              <p className="text-xs text-(--color-text-dim) mt-2">
                 {formatBytes(ram.used_bytes)} / {formatBytes(ram.total_bytes)}
               </p>
               {ram.swap.total_bytes > 0 && (
-                <p className="text-xs text-[--color-text-dim] font-mono">
+                <p className="text-xs text-(--color-text-dim)">
                   swap {formatBytes(ram.swap.used_bytes)}
                 </p>
               )}
@@ -850,9 +831,9 @@ export function MetricsPage() {
           )}
           {gpu && !gpu.collector_disabled && gpu.gpus.length > 0 && (
             <Card>
-              <p className="text-xs text-[--color-text-muted] font-mono mb-2">GPU</p>
+              <p className="mb-3 text-[13px] font-medium text-(--color-text)">GPU</p>
               <GaugeBar label="Avg util" value={gpu.summary?.avg_utilization_pct ?? 0} />
-              <div className="text-xs font-mono text-[--color-text-dim] mt-2 space-y-1">
+              <div className="text-xs text-(--color-text-dim) mt-2 space-y-1">
                 <p>{gpu.gpus.length} device{gpu.gpus.length > 1 ? 's' : ''}</p>
                 <p>Mem avg {Math.round(gpu.summary?.avg_mem_utilization_pct ?? 0)}%</p>
               </div>
@@ -860,31 +841,31 @@ export function MetricsPage() {
           )}
           {primaryInterface && (
             <Card>
-              <p className="text-xs text-[--color-text-muted] font-mono mb-2">Network ({primaryInterface.name})</p>
+              <p className="mb-3 text-[13px] font-medium text-(--color-text)">Network ({primaryInterface.name})</p>
               <div className="space-y-1">
                 <div className="flex justify-between">
-                  <span className="text-xs font-mono text-[--color-text-muted]">RX</span>
-                  <span className="text-xs font-mono text-[--color-text]">{formatBandwidth(primaryInterface.rx_bytes_rate)}</span>
+                  <span className="text-xs text-(--color-text-muted)">RX</span>
+                  <span className="text-xs text-(--color-text)">{formatBandwidth(primaryInterface.rx_bytes_rate)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-xs font-mono text-[--color-text-muted]">TX</span>
-                  <span className="text-xs font-mono text-[--color-text]">{formatBandwidth(primaryInterface.tx_bytes_rate)}</span>
+                  <span className="text-xs text-(--color-text-muted)">TX</span>
+                  <span className="text-xs text-(--color-text)">{formatBandwidth(primaryInterface.tx_bytes_rate)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-xs font-mono text-[--color-text-muted]">TCP conns</span>
-                  <span className="text-xs font-mono text-[--color-text] tabular-nums">{network?.tcp.established}</span>
+                  <span className="text-xs text-(--color-text-muted)">TCP conns</span>
+                  <span className="text-xs text-(--color-text) tabular-nums">{network?.tcp.established}</span>
                 </div>
               </div>
             </Card>
           )}
           {rootDisk && (
             <Card>
-              <p className="text-xs text-[--color-text-muted] font-mono mb-2">Disk {rootDisk.mount_points?.[0] ?? rootDisk.name}</p>
+              <p className="mb-3 text-[13px] font-medium text-(--color-text)">Disk {rootDisk.mount_points?.[0] ?? rootDisk.name}</p>
               <GaugeBar label="Usage" value={rootDisk.usage_pct} />
-              <p className="text-xs text-[--color-text-dim] font-mono mt-2">
+              <p className="text-xs text-(--color-text-dim) mt-2">
                 {formatBytes(rootDisk.used_bytes)} / {formatBytes(rootDisk.total_bytes)}
               </p>
-              <p className="text-xs text-[--color-text-dim] font-mono">{rootDisk.fs_type}</p>
+              <p className="text-xs text-(--color-text-dim)">{rootDisk.fs_type}</p>
             </Card>
           )}
         </div>
@@ -892,11 +873,11 @@ export function MetricsPage() {
 
       {/* Time-series chart */}
       <Card>
-        <div className="flex items-center justify-between mb-4">
-          <p className="text-xs font-mono text-[--color-text-muted] uppercase tracking-wide">
-            {METRIC_OPTIONS.find((o) => o.value === metricType)?.label} — {timeRange.label}
-          </p>
-          <p className="text-xs font-mono text-[--color-text-dim]">{effectiveSeries.length} points · {shouldFallbackToRaw ? 'raw (fallback)' : timeRange.resolution}</p>
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-sm font-semibold text-(--color-text)">
+            {METRIC_OPTIONS.find((o) => o.value === metricType)?.label} <span className="font-normal text-(--color-text-muted)">· last {timeRange.label}</span>
+          </h2>
+          <p className="text-xs text-(--color-text-muted)">{effectiveSeries.length} points · {shouldFallbackToRaw ? 'raw samples' : `${timeRange.resolution} resolution`}</p>
         </div>
 
         {!agentId ? (
@@ -909,15 +890,15 @@ export function MetricsPage() {
           <div className="space-y-4">
             <div className="grid gap-4 md:grid-cols-2">
               <div className="min-w-0">
-                <p className="text-[10px] font-mono text-[--color-text-dim] uppercase tracking-wide mb-1">Ingress (all interfaces)</p>
+                <p className="mb-2 text-[13px] font-medium text-(--color-text-muted)">Inbound · all interfaces</p>
                 <div style={{ width: '100%', height: 220 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={networkChartData.ingress} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                      <XAxis dataKey="t" tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} tickFormatter={(v) => `${v}KB/s`} />
+                      <XAxis dataKey="t" tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                      <YAxis tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}KB/s`} />
                       <Tooltip
-                        contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                        contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                         labelStyle={{ color: 'var(--color-text-muted)' }}
                         formatter={(value: unknown, name: unknown) => {
                           const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -943,15 +924,15 @@ export function MetricsPage() {
               </div>
 
               <div className="min-w-0">
-                <p className="text-[10px] font-mono text-[--color-text-dim] uppercase tracking-wide mb-1">Egress (all interfaces)</p>
+                <p className="mb-2 text-[13px] font-medium text-(--color-text-muted)">Outbound · all interfaces</p>
                 <div style={{ width: '100%', height: 220 }}>
                   <ResponsiveContainer width="100%" height="100%">
                     <AreaChart data={networkChartData.egress} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                      <XAxis dataKey="t" tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} interval="preserveStartEnd" />
-                      <YAxis tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} tickFormatter={(v) => `${v}KB/s`} />
+                      <XAxis dataKey="t" tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                      <YAxis tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} tickFormatter={(v) => `${v}KB/s`} />
                       <Tooltip
-                        contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                        contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                         labelStyle={{ color: 'var(--color-text-muted)' }}
                         formatter={(value: unknown, name: unknown) => {
                           const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -980,7 +961,7 @@ export function MetricsPage() {
             {networkSeries.length > 0 && (
               <div className="flex flex-wrap items-center gap-3 mt-2">
                 {networkSeries.map((n) => (
-                  <div key={`legend-${n}`} className="flex items-center gap-2 text-[11px] font-mono text-[--color-text-dim]">
+                  <div key={`legend-${n}`} className="flex items-center gap-2 text-[11px] text-(--color-text-dim)">
                     <span className="h-2 w-2 rounded-sm" style={{ background: networkSeriesColors[n] }} />
                     <span>{n}</span>
                   </div>
@@ -989,8 +970,8 @@ export function MetricsPage() {
             )}
 
             {network?.interfaces && network.interfaces.filter((i) => i.name !== 'lo').length > 0 && (
-              <div className="mt-4 border-t border-[--color-border] pt-3">
-                <p className="text-xs font-mono text-[--color-text-muted] uppercase tracking-wide mb-2">Interfaces</p>
+              <div className="mt-4 border-t border-(--color-border) pt-3">
+                <p className="mb-3 text-[13px] font-medium text-(--color-text)">Interfaces</p>
                 <div className="grid gap-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                   {network.interfaces
                     .filter((i) => i.name !== 'lo')
@@ -1000,16 +981,16 @@ export function MetricsPage() {
                       return (
                         <Card key={iface.name} className="flex flex-col gap-0 overflow-hidden" padding={false}>
                           <div className="flex items-center justify-between px-3 py-2" style={{ borderBottom: '1px solid var(--color-border)' }}>
-                            <span className="text-xs font-mono font-semibold text-[--color-text] truncate">{iface.name}</span>
+                            <span className="text-xs font-semibold text-(--color-text) truncate">{iface.name}</span>
                           </div>
                           <div className="grid grid-cols-2 gap-px" style={{ background: 'var(--color-border)' }}>
-                            <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-mono" style={{ background: 'color-mix(in srgb, var(--color-surface-2) 50%, transparent)' }}>
-                              <span className="flex items-center gap-1 text-[--color-text-dim]"><ArrowDownRight size={14} /> In</span>
-                              <span className="text-[--color-text] font-medium tabular-nums">{formatBandwidth(rx)}</span>
+                            <div className="flex items-center justify-between px-3 py-1.5 text-[11px]" style={{ background: 'color-mix(in srgb, var(--color-surface-2) 50%, transparent)' }}>
+                              <span className="flex items-center gap-1 text-(--color-text-dim)"><ArrowDownRight size={14} /> In</span>
+                              <span className="text-(--color-text) font-medium tabular-nums">{formatBandwidth(rx)}</span>
                             </div>
-                            <div className="flex items-center justify-between px-3 py-1.5 text-[11px] font-mono" style={{ background: 'color-mix(in srgb, var(--color-surface-2) 50%, transparent)' }}>
-                              <span className="flex items-center gap-1 text-[--color-text-dim]"><ArrowUpRight size={14} /> Out</span>
-                              <span className="text-[--color-text] font-medium tabular-nums">{formatBandwidth(tx)}</span>
+                            <div className="flex items-center justify-between px-3 py-1.5 text-[11px]" style={{ background: 'color-mix(in srgb, var(--color-surface-2) 50%, transparent)' }}>
+                              <span className="flex items-center gap-1 text-(--color-text-dim)"><ArrowUpRight size={14} /> Out</span>
+                              <span className="text-(--color-text) font-medium tabular-nums">{formatBandwidth(tx)}</span>
                             </div>
                           </div>
                         </Card>
@@ -1023,7 +1004,7 @@ export function MetricsPage() {
         ) : metricType === 'gpu' ? (
           <div className="space-y-4">
             <div className="flex items-center gap-2">
-              <p className="text-[10px] font-mono text-[--color-text-dim] uppercase tracking-wide mb-0">View</p>
+              <p className="text-xs text-(--color-text-dim) mb-0">View</p>
               <div className="flex items-center gap-1">
                 <Button size="sm" variant={gpuView === 'combined' ? 'primary' : 'ghost'} onClick={() => setGpuView('combined')}>
                   Combined
@@ -1039,10 +1020,10 @@ export function MetricsPage() {
                 <ResponsiveContainer width="100%" height="100%">
                   <AreaChart data={gpuChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                    <XAxis dataKey="t" tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} interval="preserveStartEnd" />
-                    <YAxis tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
+                    <XAxis dataKey="t" tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                    <YAxis tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                     <Tooltip
-                      contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                      contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                       labelStyle={{ color: 'var(--color-text-muted)' }}
                       formatter={(value: unknown, name: unknown) => {
                         const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -1073,7 +1054,7 @@ export function MetricsPage() {
                   return (
                     <Card key={s.key} padding={false} className="overflow-hidden">
                       <div className="px-3 pt-2 pb-1 flex items-center justify-between">
-                        <span className="text-xs font-mono text-[--color-text] truncate">{s.label}</span>
+                        <span className="text-xs text-(--color-text) truncate">{s.label}</span>
                         <span className="h-2 w-2 rounded-sm" style={{ background: gpuSeriesColors[s.key] ?? '#3b82f6' }} />
                       </div>
                       <div style={{ width: '100%', height: 140 }}>
@@ -1083,7 +1064,7 @@ export function MetricsPage() {
                             <XAxis dataKey="t" hide interval="preserveStartEnd" />
                             <YAxis hide domain={[0, 100]} />
                             <Tooltip
-                              contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                              contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                               labelStyle={{ color: 'var(--color-text-muted)' }}
                               formatter={(value: unknown) => {
                                 const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -1112,7 +1093,7 @@ export function MetricsPage() {
             {gpuSeries.length > 0 && (
               <div className="flex flex-wrap items-center gap-3 mt-1">
                 {gpuSeries.map((s) => (
-                  <div key={s.key} className="flex items-center gap-2 text-[11px] font-mono text-[--color-text-dim]">
+                  <div key={s.key} className="flex items-center gap-2 text-[11px] text-(--color-text-dim)">
                     <span className="h-2 w-2 rounded-sm" style={{ background: gpuSeriesColors[s.key] ?? '#3b82f6' }} />
                     <span>{s.label}</span>
                   </div>
@@ -1126,10 +1107,10 @@ export function MetricsPage() {
               {metricType === 'storage' ? (
                 <AreaChart data={storageChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                  <XAxis dataKey="t" tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} interval="preserveStartEnd" />
-                  <YAxis tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
+                  <XAxis dataKey="t" tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
+                  <YAxis tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} domain={[0, 100]} tickFormatter={(v) => `${v}%`} />
                   <Tooltip
-                    contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                    contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                     labelStyle={{ color: 'var(--color-text-muted)' }}
                     formatter={(value: unknown, name: unknown) => {
                       const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -1154,14 +1135,14 @@ export function MetricsPage() {
               ) : (
                  <AreaChart data={baseChartData} margin={{ top: 4, right: 8, left: -20, bottom: 0 }}>
                    <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" vertical={false} />
-                   <XAxis dataKey="t" tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }} interval="preserveStartEnd" />
+                   <XAxis dataKey="t" tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false} interval="preserveStartEnd" />
                    <YAxis
-                       tick={{ fontSize: 10, fontFamily: 'IBM Plex Mono', fill: 'var(--color-text-muted)' }}
+                       tick={{ fontSize: 11, fontFamily: 'var(--font-sans)', fill: 'var(--color-text-dim)' }} tickLine={false} axisLine={false}
                        domain={[0, 100]}
                        tickFormatter={(v) => `${v}%`}
                      />
                    <Tooltip
-                      contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 4, fontSize: 11, fontFamily: 'IBM Plex Mono' }}
+                      contentStyle={{ background: 'var(--color-surface)', border: '1px solid var(--color-border)', borderRadius: 8, fontSize: 12, fontFamily: 'var(--font-sans)', boxShadow: 'var(--shadow-pop)' }}
                       labelStyle={{ color: 'var(--color-text-muted)' }}
                       formatter={(value: unknown) => {
                         const num = typeof value === 'number' ? value : Number(value ?? 0)
@@ -1182,8 +1163,8 @@ export function MetricsPage() {
             </ResponsiveContainer>
 
             {metricType === 'storage' && storageLegendRows.length > 0 && (
-              <div className="mt-4 border-t border-[--color-border] pt-3">
-                <div className="grid grid-cols-[16px_1fr_1fr_1fr] text-[10px] font-mono text-[--color-text-dim] px-1 mb-1">
+              <div className="mt-4 border-t border-(--color-border) pt-3">
+                <div className="grid grid-cols-[16px_1fr_1fr_1fr] text-[11px] text-(--color-text-dim) px-1 mb-1">
                   <span />
                   <span>{storageView === 'disks' ? 'Disk' : 'Partition / Mount'}</span>
                   <span>FS</span>
@@ -1193,17 +1174,17 @@ export function MetricsPage() {
                   {storageLegendRows.map((row) => (
                     <div
                       key={row.key}
-                      className="grid grid-cols-[16px_1fr_1fr_1fr] items-center gap-2 px-2 py-1 rounded border border-[--color-border] bg-[--color-surface-2]"
+                      className="grid grid-cols-[16px_1fr_1fr_1fr] items-center gap-2 px-2 py-1 rounded border border-(--color-border) bg-(--color-surface-2)"
                     >
                       <span className="h-2 w-2 rounded-sm" style={{ background: storageSeriesColors[row.key] ?? '#3b82f6' }} />
                       <div className="flex flex-col leading-tight">
-                        <span className="text-xs font-mono text-[--color-text]">{row.label}</span>
+                        <span className="text-xs text-(--color-text)">{row.label}</span>
                         {row.parent && storageView === 'partitions' && (
-                          <span className="text-[10px] text-[--color-text-dim]">disk {row.parent}</span>
+                          <span className="text-[11px] text-(--color-text-dim)">disk {row.parent}</span>
                         )}
                       </div>
-                      <span className="text-xs font-mono text-[--color-text-dim]">{row.fs}</span>
-                      <div className="text-right text-xs font-mono text-[--color-text]">
+                      <span className="text-xs text-(--color-text-dim)">{row.fs}</span>
+                      <div className="text-right text-xs text-(--color-text)">
                         {formatBytes(row.used)} / {formatBytes(row.total)} ({row.total ? row.pct.toFixed(1) : '0.0'}%)
                       </div>
                     </div>
@@ -1213,27 +1194,27 @@ export function MetricsPage() {
             )}
 
             {metricType === 'storage' && storageTreeDisks.length > 0 && (
-              <div className="mt-5 border-t border-[--color-border] pt-4">
-                <p className="text-xs font-mono text-[--color-text-muted] uppercase tracking-wide mb-2">Storage layout</p>
+              <div className="mt-5 border-t border-(--color-border) pt-4">
+                <p className="mb-3 text-[13px] font-medium text-(--color-text)">Storage layout</p>
                 <div className="space-y-2">
                   {storageTreeDisks.map((disk) => {
                     const parts = partitionByDisk[disk.device] ?? disk.partitions ?? []
                     const pct = Math.min(100, Math.max(0, disk.usage_pct))
                     return (
-                      <div key={disk.device} className="rounded border border-[--color-border] p-3 bg-[--color-surface-2]">
+                      <div key={disk.device} className="rounded border border-(--color-border) p-3 bg-(--color-surface-2)">
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex items-center gap-2">
                             <span className="h-2.5 w-2.5 rounded-sm" style={{ background: storageSeriesColors[disk.device] ?? '#8b5cf6' }} />
                             <div className="flex flex-col leading-tight">
-                              <span className="text-xs font-mono text-[--color-text]">{disk.name}</span>
-                              <span className="text-[10px] text-[--color-text-dim]">{disk.mount_points?.join(', ') || '—'}</span>
+                              <span className="text-xs text-(--color-text)">{disk.name}</span>
+                              <span className="text-[11px] text-(--color-text-dim)">{disk.mount_points?.join(', ') || '—'}</span>
                             </div>
                           </div>
-                          <div className="text-right text-xs font-mono text-[--color-text]">
+                          <div className="text-right text-xs text-(--color-text)">
                             {formatBytes(disk.used_bytes)} / {formatBytes(disk.total_bytes)} ({pct.toFixed(1)}%)
                           </div>
                         </div>
-                        <div className="mt-2 h-1.5 rounded-full bg-[--color-surface] overflow-hidden">
+                        <div className="mt-2 h-1.5 rounded-full bg-(--color-surface) overflow-hidden">
                           <div className="h-full rounded-full" style={{ width: `${pct}%`, background: '#3b82f6' }} />
                         </div>
                         {parts.length > 0 && (
@@ -1241,17 +1222,17 @@ export function MetricsPage() {
                             {parts.map((p) => {
                               const partPct = Math.min(100, Math.max(0, p.usage_pct))
                               return (
-                                <div key={p.device} className="pl-3 border-l border-dashed border-[--color-border]">
+                                <div key={p.device} className="pl-3 border-l border-dashed border-(--color-border)">
                                   <div className="flex items-center justify-between gap-2">
                                     <div className="flex items-center gap-2">
-                                      <span className="text-xs font-mono text-[--color-text]">{p.mount_point || p.name}</span>
-                                      <span className="text-[10px] text-[--color-text-dim]">{p.fs_type}</span>
+                                      <span className="text-xs text-(--color-text)">{p.mount_point || p.name}</span>
+                                      <span className="text-[11px] text-(--color-text-dim)">{p.fs_type}</span>
                                     </div>
-                                    <span className="text-xs font-mono text-[--color-text]">
+                                    <span className="text-xs text-(--color-text)">
                                       {formatBytes(p.used_bytes)} / {formatBytes(p.total_bytes)} ({partPct.toFixed(1)}%)
                                     </span>
                                   </div>
-                                  <div className="mt-1 h-1 rounded-full bg-[--color-surface] overflow-hidden">
+                                  <div className="mt-1 h-1 rounded-full bg-(--color-surface) overflow-hidden">
                                     <div className="h-full rounded-full" style={{ width: `${partPct}%`, background: storageSeriesColors[p.device] ?? '#22c55e' }} />
                                   </div>
                                 </div>
@@ -1270,10 +1251,10 @@ export function MetricsPage() {
       </Card>
 
       {metricType === 'cpu' && (processData?.processes?.length ?? 0) > 0 && (
-        <Card className="mt-4">
+        <Card>
           <div className="flex flex-wrap items-center gap-3 mb-3">
-            <p className="text-xs font-mono text-[--color-text-muted] uppercase tracking-wide mb-0">Processes</p>
-            <label className="text-[10px] font-mono text-[--color-text-dim] flex items-center gap-1">
+            <p className="text-xs text-(--color-text-muted) mb-0">Processes</p>
+            <label className="text-[11px] text-(--color-text-dim) flex items-center gap-1">
               Min CPU %
               <input
                 type="number"
@@ -1281,7 +1262,7 @@ export function MetricsPage() {
                 max={100}
                 value={procMinCpu}
                 onChange={(e) => setProcMinCpu(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
-                className="w-16 rounded border border-[--color-border] bg-[--color-surface] text-xs px-1 py-0.5 font-mono text-[--color-text]"
+                className="w-16 rounded border border-(--color-border) bg-(--color-surface) text-xs px-1 py-0.5 text-(--color-text)"
               />
             </label>
             <input
@@ -1289,7 +1270,7 @@ export function MetricsPage() {
               value={procSearch}
               onChange={(e) => setProcSearch(e.target.value)}
               placeholder="Search by name or pid"
-              className="flex-1 min-w-[180px] max-w-[260px] rounded border border-[--color-border] bg-[--color-surface] text-xs px-2 py-1 font-mono text-[--color-text]"
+              className="flex-1 min-w-[180px] max-w-[260px] rounded border border-(--color-border) bg-(--color-surface) text-xs px-2 py-1 text-(--color-text)"
             />
             <div className="flex items-center gap-1">
               <Button
@@ -1313,24 +1294,24 @@ export function MetricsPage() {
             !processGroups.length ? (
               <EmptyState message="No processes match filters" />
             ) : (
-              <div className="rounded border border-[--color-border] bg-[--color-surface-2] overflow-hidden">
-                <div className="grid grid-cols-[1fr_90px_90px_70px] gap-2 px-3 py-2 text-[10px] font-mono text-[--color-text-dim] border-b border-[--color-border]">
+              <div className="rounded border border-(--color-border) bg-(--color-surface-2) overflow-hidden">
+                <div className="grid grid-cols-[1fr_90px_90px_70px] gap-2 px-3 py-2 text-[11px] text-(--color-text-dim) border-b border-(--color-border)">
                   <span>Executable</span>
                   <span className="text-right">CPU% (sum)</span>
                   <span className="text-right">Mem (sum)</span>
                   <span className="text-right">Action</span>
                 </div>
-                <div className="max-h-64 overflow-auto divide-y divide-[--color-border]">
+                <div className="max-h-64 overflow-auto divide-y divide-(--color-border)">
                   {processGroups.map((g) => (
-                    <div key={g.key} className="grid grid-cols-[1fr_90px_90px_70px] gap-2 px-3 py-2 items-center text-xs font-mono text-[--color-text]">
+                    <div key={g.key} className="grid grid-cols-[1fr_90px_90px_70px] gap-2 px-3 py-2 items-center text-xs text-(--color-text)">
                       <div className="flex flex-col min-w-0">
                         <span className="truncate" title={g.label}>{g.label}</span>
-                        <span className="text-[10px] text-[--color-text-dim]">{g.count} proc · ex: {g.sampleName}</span>
+                        <span className="text-[11px] text-(--color-text-dim)">{g.count} proc · ex: {g.sampleName}</span>
                       </div>
                       <span className="text-right" style={{ color: g.totalCpu >= 80 ? '#f87171' : g.totalCpu >= 50 ? '#fbbf24' : 'var(--color-text)' }}>
                         {g.totalCpu.toFixed(1)}%
                       </span>
-                      <span className="text-right text-[--color-text-dim]">{formatBytes(g.totalMem)}</span>
+                      <span className="text-right text-(--color-text-dim)">{formatBytes(g.totalMem)}</span>
                       <div className="flex justify-end">
                           <Button
                             size="sm"
@@ -1349,8 +1330,8 @@ export function MetricsPage() {
           ) : !filteredProcesses.length ? (
             <EmptyState message="No processes match filters" />
           ) : (
-            <div className="rounded border border-[--color-border] bg-[--color-surface-2] overflow-hidden">
-              <div className="grid grid-cols-[80px_1fr_70px_90px_1fr_70px] gap-2 px-3 py-2 text-[10px] font-mono text-[--color-text-dim] border-b border-[--color-border]">
+            <div className="rounded border border-(--color-border) bg-(--color-surface-2) overflow-hidden">
+              <div className="grid grid-cols-[80px_1fr_70px_90px_1fr_70px] gap-2 px-3 py-2 text-[11px] text-(--color-text-dim) border-b border-(--color-border)">
                 <span>PID</span>
                 <span>Name</span>
                 <span className="text-right">CPU%</span>
@@ -1358,16 +1339,16 @@ export function MetricsPage() {
                 <span>Exe</span>
                 <span className="text-right">Action</span>
               </div>
-              <div className="max-h-64 overflow-auto divide-y divide-[--color-border]">
+              <div className="max-h-64 overflow-auto divide-y divide-(--color-border)">
                 {filteredProcesses.map((p) => (
-                  <div key={`${p.pid}-${p.start_time}`} className="grid grid-cols-[80px_1fr_70px_90px_1fr_70px] gap-2 px-3 py-2 items-center text-xs font-mono text-[--color-text]">
-                    <span className="text-[--color-text-dim]">{p.pid}</span>
+                  <div key={`${p.pid}-${p.start_time}`} className="grid grid-cols-[80px_1fr_70px_90px_1fr_70px] gap-2 px-3 py-2 items-center text-xs text-(--color-text)">
+                    <span className="text-(--color-text-dim)">{p.pid}</span>
                     <span className="truncate" title={p.name}>{p.name || '—'}</span>
                     <span className="text-right" style={{ color: p.cpu_pct >= 80 ? '#f87171' : p.cpu_pct >= 50 ? '#fbbf24' : 'var(--color-text)' }}>
                       {p.cpu_pct.toFixed(1)}%
                     </span>
-                    <span className="text-right text-[--color-text-dim]">{formatBytes(p.mem_bytes)}</span>
-                    <span className="truncate text-[--color-text-dim]" title={p.exe || ''}>{p.exe || '—'}</span>
+                    <span className="text-right text-(--color-text-dim)">{formatBytes(p.mem_bytes)}</span>
+                    <span className="truncate text-(--color-text-dim)" title={p.exe || ''}>{p.exe || '—'}</span>
                     <div className="flex justify-end">
                       <Button
                         size="sm"
@@ -1383,11 +1364,11 @@ export function MetricsPage() {
               </div>
               {killLogs.length > 0 && (
                 <div
-                  className="mt-3 mx-2 mb-2 rounded border border-[--color-border] bg-[--color-surface] p-2"
+                  className="mt-3 mx-2 mb-2 rounded border border-(--color-border) bg-(--color-surface) p-2"
                   style={{ color: '#ef4444' }}
                 >
-                  <p className="text-[10px] font-mono uppercase tracking-wide mb-1">Kill logs</p>
-                  <div className="space-y-1 text-[11px] font-mono leading-tight">
+                  <p className="text-xs mb-1">Kill logs</p>
+                  <div className="space-y-1 text-[11px] leading-tight">
                     {killLogs.map((line, idx) => (
                       <div key={`${line}-${idx}`}>{line}</div>
                     ))}
@@ -1401,24 +1382,24 @@ export function MetricsPage() {
 
       {/* Kernel info */}
       {kernel && (
-        <Card className="mt-4">
-          <p className="text-xs font-mono text-[--color-text-muted] uppercase tracking-wide mb-3">System Info</p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs font-mono">
+        <Card>
+          <p className="text-xs text-(--color-text-muted) mb-3">System Info</p>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 text-xs">
             <div>
-              <p className="text-[--color-text-dim] mb-0.5">Kernel</p>
-              <p className="text-[--color-text]">{kernel.kernel_version}</p>
+              <p className="text-(--color-text-dim) mb-0.5">Kernel</p>
+              <p className="text-(--color-text)">{kernel.kernel_version}</p>
             </div>
             <div>
-              <p className="text-[--color-text-dim] mb-0.5">OS</p>
-              <p className="text-[--color-text]">{kernel.os_version}</p>
+              <p className="text-(--color-text-dim) mb-0.5">OS</p>
+              <p className="text-(--color-text)">{kernel.os_version}</p>
             </div>
             <div>
-              <p className="text-[--color-text-dim] mb-0.5">Uptime</p>
-              <p className="text-[--color-text]">{formatUptime(kernel.uptime_secs)}</p>
+              <p className="text-(--color-text-dim) mb-0.5">Uptime</p>
+              <p className="text-(--color-text)">{formatUptime(kernel.uptime_secs)}</p>
             </div>
             <div>
-              <p className="text-[--color-text-dim] mb-0.5">CPUs</p>
-              <p className="text-[--color-text]">{kernel.cpu_count}</p>
+              <p className="text-(--color-text-dim) mb-0.5">CPUs</p>
+              <p className="text-(--color-text)">{kernel.cpu_count}</p>
             </div>
           </div>
         </Card>

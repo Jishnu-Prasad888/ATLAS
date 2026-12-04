@@ -39,26 +39,26 @@ export function AiWorkbenchPage() {
       <Card>
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-semibold">Fetch URL</span>
+            <span className="text-[13px] font-medium text-(--color-text)">Fetch URL</span>
             <Input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..." />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-semibold">Params (JSON)</span>
-            <Textarea value={params} onChange={(e) => setParams(e.target.value)} rows={4} spellCheck={false} />
+            <span className="text-[13px] font-medium text-(--color-text)">Params (JSON)</span>
+            <Textarea value={params} onChange={(e) => setParams(e.target.value)} rows={4} spellCheck={false} className="font-mono text-xs" />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-semibold">Input Data (JSON)</span>
-            <Textarea value={inputData} onChange={(e) => setInputData(e.target.value)} rows={4} spellCheck={false} />
+            <span className="text-[13px] font-medium text-(--color-text)">Input Data (JSON)</span>
+            <Textarea value={inputData} onChange={(e) => setInputData(e.target.value)} rows={4} spellCheck={false} className="font-mono text-xs" />
           </label>
 
           <label className="flex flex-col gap-1">
-            <span className="text-sm font-semibold">Python Code</span>
-            <Textarea value={code} onChange={(e) => setCode(e.target.value)} rows={12} spellCheck={false} />
+            <span className="text-[13px] font-medium text-(--color-text)">Python Code</span>
+            <Textarea value={code} onChange={(e) => setCode(e.target.value)} rows={12} spellCheck={false} className="font-mono text-xs" />
           </label>
 
-          <Button onClick={onRun} disabled={loading || !url}>
+          <Button variant="primary" className="self-start" onClick={onRun} disabled={loading || !url}>
             {loading ? 'Running...' : 'Run'}
           </Button>
         </div>
@@ -72,9 +72,9 @@ export function AiWorkbenchPage() {
           <div className="flex flex-col gap-2 text-sm">
             <div>Duration: {result.duration_ms} ms</div>
             <div className="font-semibold">Fetch Result</div>
-            <pre className="bg-black/5 p-2 rounded text-xs overflow-auto max-h-64">{JSON.stringify(result.fetch_result, null, 2)}</pre>
+            <pre className="max-h-64 overflow-auto rounded-md bg-(--color-surface-2) p-3 font-mono text-xs">{JSON.stringify(result.fetch_result, null, 2)}</pre>
             <div className="font-semibold">Exec Result</div>
-            <pre className="bg-black/5 p-2 rounded text-xs overflow-auto max-h-64">{JSON.stringify(result.exec_result, null, 2)}</pre>
+            <pre className="max-h-64 overflow-auto rounded-md bg-(--color-surface-2) p-3 font-mono text-xs">{JSON.stringify(result.exec_result, null, 2)}</pre>
           </div>
         </Card>
       )}

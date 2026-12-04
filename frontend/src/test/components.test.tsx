@@ -50,10 +50,10 @@ describe('Button', () => {
 
   it('applies variant classes', () => {
     const { rerender } = render(<Button variant="primary">Primary</Button>)
-    expect(screen.getByRole('button').className).toContain('bg-blue-600')
+    expect(screen.getByRole('button')).toHaveAttribute('data-variant', 'primary')
 
     rerender(<Button variant="danger">Danger</Button>)
-    expect(screen.getByRole('button').className).toContain('text-red-400')
+    expect(screen.getByRole('button')).toHaveAttribute('data-variant', 'danger')
   })
 })
 
@@ -241,19 +241,19 @@ describe('GaugeBar', () => {
 
   it('uses green color below warn threshold', () => {
     const { container } = render(<GaugeBar label="CPU" value={50} />)
-    const bar = container.querySelector('.bg-green-500')
+    const bar = container.querySelector('[data-tone="green"]')
     expect(bar).toBeInTheDocument()
   })
 
   it('uses yellow color at warn threshold', () => {
     const { container } = render(<GaugeBar label="CPU" value={75} />)
-    const bar = container.querySelector('.bg-yellow-400')
+    const bar = container.querySelector('[data-tone="yellow"]')
     expect(bar).toBeInTheDocument()
   })
 
   it('uses red color at danger threshold', () => {
     const { container } = render(<GaugeBar label="CPU" value={92} />)
-    const bar = container.querySelector('.bg-red-500')
+    const bar = container.querySelector('[data-tone="red"]')
     expect(bar).toBeInTheDocument()
   })
 })

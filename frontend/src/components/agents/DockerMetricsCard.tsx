@@ -161,7 +161,7 @@ function MiniGauge({ value, color }: { value: number; color: string }) {
 function SectionLabel({ title, count }: { title: string; count?: number }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 14 }}>
-      <span style={{ fontSize: 10, fontWeight: 600, color: C.dim, fontFamily: "monospace", textTransform: "uppercase", letterSpacing: "0.1em" }}>{title}</span>
+      <span style={{ fontSize: 10, fontWeight: 600, color: C.dim, fontFamily: "monospace", textTransform: "", letterSpacing: "0.1em" }}>{title}</span>
       {count != null && (
         <span style={{ marginLeft: "auto", fontSize: 9, background: C.surface2, color: C.dim, border: `1px solid ${C.border}`, borderRadius: 20, padding: "1px 7px", fontFamily: "monospace" }}>{count}</span>
       )}
@@ -172,7 +172,7 @@ function SectionLabel({ title, count }: { title: string; count?: number }) {
 function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div style={{ background: C.surface, border: `1px solid ${C.border}`, borderRadius: 8, padding: "10px 12px", minWidth: 0 }}>
-      <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>{label}</div>
+      <div style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", textTransform: "", letterSpacing: "0.1em", marginBottom: 4 }}>{label}</div>
       <div style={{ fontSize: 15, fontWeight: 600, color: C.text, fontFamily: "monospace", fontVariantNumeric: "tabular-nums" }}>{value}</div>
       {sub && <div style={{ fontSize: 9, color: C.dim, marginTop: 2, fontFamily: "monospace" }}>{sub}</div>}
     </div>
@@ -201,7 +201,7 @@ function TileHostSnapshot({ data }: { data: DockerData }) {
         {rows.map(r => (
           <div key={r.label}>
             <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 5 }}>
-              <span style={{ fontSize: 9, color: C.dim, textTransform: "uppercase", letterSpacing: "0.1em", fontFamily: "monospace" }}>{r.label}</span>
+              <span style={{ fontSize: 9, color: C.dim, textTransform: "", letterSpacing: "0.1em", fontFamily: "monospace" }}>{r.label}</span>
               <span style={{ fontSize: 9, color: r.color, fontFamily: "monospace", fontWeight: 600 }}>{r.val}</span>
             </div>
             <MiniGauge value={r.pct} color={r.color} />
@@ -281,7 +281,7 @@ function TileInventory({ data }: { data: DockerData }) {
                   ].map(r => (
                     <div key={r.label}>
                       <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>
-                        <span style={{ fontSize: 9, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "monospace" }}>{r.label}</span>
+                        <span style={{ fontSize: 9, color: C.dim, textTransform: "", letterSpacing: "0.08em", fontFamily: "monospace" }}>{r.label}</span>
                         <span style={{ fontSize: 9, fontFamily: "monospace", color: r.color }}>{r.val}</span>
                       </div>
                       <MiniGauge value={r.pct} color={r.color} />
@@ -311,7 +311,7 @@ function TileLogs({ data }: { data: DockerData }) {
           <div key={i} style={{ display: "grid", gridTemplateColumns: "52px 80px 30px 1fr", gap: 6, alignItems: "start", paddingTop: 6, paddingBottom: 6, borderBottom: `1px solid ${C.border}` }}>
             <span style={{ fontSize: 9, color: C.dim, fontFamily: "monospace", paddingTop: 1 }}>{timeAgo(e.timestamp)}</span>
             <span style={{ fontSize: 9, color: C.muted, fontFamily: "monospace", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", paddingTop: 1 }}>{nameMap[e.cid] ?? e.cid.slice(0, 8)}</span>
-            <span style={{ fontSize: 9, fontFamily: "monospace", color: e.stream === "stderr" ? "#f87171" : "#4ade80", textTransform: "uppercase", paddingTop: 1 }}>{e.stream === "stderr" ? "ERR" : "OUT"}</span>
+            <span style={{ fontSize: 9, fontFamily: "monospace", color: e.stream === "stderr" ? "#f87171" : "#4ade80", textTransform: "", paddingTop: 1 }}>{e.stream === "stderr" ? "ERR" : "OUT"}</span>
             <span style={{ fontSize: 9, color: C.muted, fontFamily: "monospace", wordBreak: "break-all" }}>{e.message}</span>
           </div>
         ))}
@@ -409,7 +409,7 @@ function TileProcesses({ data }: { data: DockerData }) {
             <div style={{ fontSize: 10, fontWeight: 600, color: C.text, marginBottom: 8, fontFamily: "monospace" }}>{nameMap[s.container_id] ?? s.container_id.slice(0, 12)}</div>
             <div style={{ display: "grid", gridTemplateColumns: "40px 1fr 46px 60px", gap: 4 }}>
               {["PID", "CMD", "CPU", "MEM"].map(h => (
-                <div key={h} style={{ fontSize: 9, color: C.dim, textTransform: "uppercase", letterSpacing: "0.08em", fontFamily: "monospace", paddingBottom: 5 }}>{h}</div>
+                <div key={h} style={{ fontSize: 9, color: C.dim, textTransform: "", letterSpacing: "0.08em", fontFamily: "monospace", paddingBottom: 5 }}>{h}</div>
               ))}
               {s.processes.map(p => [
                 <div key={`${p.pid}-pid`} style={{ fontSize: 9, color: C.muted, fontFamily: "monospace" }}>{p.pid}</div>,
@@ -496,7 +496,7 @@ function BentoGrid({ data }: { data: DockerData }) {
       {/* Top bar */}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", marginBottom: 24, paddingBottom: 20, borderBottom: `1px solid ${C.border}` }}>
         <div>
-          <p style={{ fontSize: 10, fontFamily: "monospace", color: C.dim, textTransform: "uppercase", letterSpacing: "0.1em", marginBottom: 4 }}>Docker Monitor</p>
+          <p style={{ fontSize: 10, fontFamily: "monospace", color: C.dim, textTransform: "", letterSpacing: "0.1em", marginBottom: 4 }}>Docker Monitor</p>
           <h1 style={{ fontSize: 15, fontFamily: "monospace", fontWeight: 600, color: C.text, marginBottom: 4 }}>Container Dashboard</h1>
           <p style={{ fontSize: 10, color: C.dim, fontFamily: "monospace" }}>Drag tiles to reorder · click ✕ to hide</p>
         </div>
